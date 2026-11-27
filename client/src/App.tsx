@@ -17,7 +17,7 @@ const ProtectedRoute: React.FC<{ children: React.ReactNode; requiredRole?: 'admi
     return <Navigate to={role === 'admin' ? '/admin' : '/dashboard'} replace />;
   }
   return (
-    <div className="min-h-screen bg-[#0a0b0f] text-[#e2e8f0]">
+    <div className="min-h-screen bg-[#0a0b0f] text-[#e2e8f0] w-full overflow-x-hidden">
       <Navbar />
       <main>{children}</main>
     </div>

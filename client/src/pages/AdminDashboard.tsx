@@ -293,7 +293,7 @@ export const AdminDashboard: React.FC = () => {
   const pendingWithdrawals = withdrawals.filter((w) => w.status === 'PENDING');
 
   return (
-    <div className="max-w-7xl mx-auto px-4 py-6 space-y-6 overflow-x-hidden">
+    <div className="max-w-7xl mx-auto px-3 sm:px-4 py-4 sm:py-6 space-y-4 sm:space-y-6 w-full overflow-x-hidden">
       {/* HEADER & CONTROLS */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
@@ -360,7 +360,7 @@ export const AdminDashboard: React.FC = () => {
       {/* MAIN TWO COLUMN LAYOUT */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Investor List (Left 2 cols) */}
-        <div className="lg:col-span-2 bg-[#12131a] border border-[#1e2030] rounded-2xl p-5">
+        <div className="lg:col-span-2 bg-[#12131a] border border-[#1e2030] rounded-2xl p-3 sm:p-5 min-w-0">
           <div className="flex items-center justify-between mb-4">
             <div className="flex items-center gap-2">
               <Users className="w-4 h-4 text-blue-400" />
@@ -382,13 +382,13 @@ export const AdminDashboard: React.FC = () => {
                   <div
                     key={u.id}
                     onClick={() => setSelectedUser(u)}
-                    className={`p-3.5 rounded-xl border transition cursor-pointer flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 ${
+                    className={`p-3 sm:p-3.5 rounded-xl border transition cursor-pointer flex flex-col gap-2 ${
                       isSelected
                         ? 'bg-blue-600/10 border-blue-500'
                         : 'bg-[#0a0b0f] border-[#1e2030] hover:border-gray-700'
                     }`}
                   >
-                    <div>
+                    <div className="min-w-0 w-full">
                       <div className="flex flex-wrap items-center gap-1.5">
                         {/* Status Pulse Indicator */}
                         <span className="relative flex h-2.5 w-2.5 shrink-0">
@@ -402,41 +402,44 @@ export const AdminDashboard: React.FC = () => {
                           )}
                         </span>
 
-                        <span className="font-bold text-white text-sm truncate max-w-[120px] sm:max-w-none">{u.fullName}</span>
-                        <span className="text-xs text-gray-400 truncate max-w-[130px] sm:max-w-none">({u.email})</span>
+                        <span className="font-bold text-white text-sm truncate max-w-[100px] sm:max-w-none">{u.fullName}</span>
+                        <span className="text-xs text-gray-400 truncate max-w-[100px] sm:max-w-none hidden sm:inline">({u.email})</span>
 
                         {online ? (
-                          <span className="text-[9px] font-bold uppercase bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 px-1.5 py-0.5 rounded">
+                          <span className="text-[9px] font-bold uppercase bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 px-1.5 py-0.5 rounded shrink-0">
                             ONLINE
                           </span>
                         ) : (
-                          <span className="text-[10px] text-gray-500 font-mono">
+                          <span className="text-[10px] text-gray-500 font-mono shrink-0">
                             {formatLastSeen(u)}
                           </span>
                         )}
 
                         {isSelected && (
-                          <span className="text-[9px] font-bold uppercase bg-blue-500 text-white px-1.5 py-0.2 rounded">
+                          <span className="text-[9px] font-bold uppercase bg-blue-500 text-white px-1.5 py-0.2 rounded shrink-0">
                             SELECTED
                           </span>
                         )}
                       </div>
 
+                      {/* Mobile email - shown below name on small screens */}
+                      <div className="text-[11px] text-gray-400 font-mono sm:hidden truncate">{u.email}</div>
+
                       <div className="text-[11px] text-gray-400 mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono">
-                        <span>Last Login: <b className="text-gray-300 font-normal">{formatFullDate(u.lastLogin)}</b></span>
-                        <span className="text-gray-600">•</span>
-                        <span>Trades: {u._count?.trades || 0}</span>
+                        <span className="truncate">Last Login: <b className="text-gray-300 font-normal">{formatFullDate(u.lastLogin)}</b></span>
+                        <span className="text-gray-600 hidden sm:inline">•</span>
+                        <span className="shrink-0">Trades: {u._count?.trades || 0}</span>
                       </div>
                     </div>
 
-                    <div className="flex items-center justify-between sm:justify-end gap-3 w-full sm:w-auto">
-                      <div className="sm:text-right">
+                    <div className="flex items-center justify-between w-full">
+                      <div>
                         <div className="text-[10px] text-gray-500 uppercase">Live Balance</div>
                         <div className="text-base font-bold text-emerald-400 font-mono">
                           ${u.availableBalance.toLocaleString('en-US', { minimumFractionDigits: 2 })}
                         </div>
                       </div>
-                      <ChevronRight className="w-4 h-4 text-gray-600" />
+                      <ChevronRight className="w-4 h-4 text-gray-600 shrink-0" />
                     </div>
                   </div>
                 );
@@ -446,9 +449,9 @@ export const AdminDashboard: React.FC = () => {
         </div>
 
         {/* Selected Investor Action Panel (Right 1 col) */}
-        <div>
+        <div className="min-w-0">
           {selectedUser ? (
-            <div className="bg-[#12131a] border border-[#1e2030] rounded-2xl p-5 space-y-4">
+            <div className="bg-[#12131a] border border-[#1e2030] rounded-2xl p-3 sm:p-5 space-y-4">
               <div>
                 <div className="flex items-center justify-between mb-1">
                   <span className="text-[10px] uppercase font-bold text-gray-400 tracking-wider">Active Account</span>
@@ -549,13 +552,13 @@ export const AdminDashboard: React.FC = () => {
 
       {/* SELECTED INVESTOR'S LIVE POSITIONS PANEL */}
       {selectedUser && (
-        <div className="bg-[#12131a] border border-[#1e2030] rounded-2xl p-5 space-y-4">
+        <div className="bg-[#12131a] border border-[#1e2030] rounded-2xl p-3 sm:p-5 space-y-4 min-w-0">
           <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[#1e2230]">
             <div className="flex items-center gap-2">
               <Activity className="w-5 h-5 text-emerald-400" />
               <div>
-                <h3 className="text-base font-bold text-white">
-                  {selectedUser.fullName} — Active Live Positions
+                <h3 className="text-sm sm:text-base font-bold text-white">
+                  {selectedUser.fullName} — Live Positions
                 </h3>
                 <span className="text-[11px] text-gray-400">
                   Open Binance positions tracked in real time on this investor's dashboard

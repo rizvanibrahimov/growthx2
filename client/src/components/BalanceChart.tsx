@@ -104,12 +104,12 @@ export const BalanceChart: React.FC<BalanceChartProps> = ({ balanceHistory, curr
   const gradientId = `balGrad_${isPositive ? 'up' : 'dn'}`;
 
   return (
-    <div className="bg-[#12141c] border border-[#1e2230] rounded-2xl p-4">
+    <div className="bg-[#12141c] border border-[#1e2230] rounded-2xl p-3 sm:p-4 min-w-0">
       {/* Header */}
-      <div className="flex items-center justify-between mb-3">
-        <div>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+        <div className="min-w-0">
           <h3 className="text-sm font-bold text-white">Portfolio Equity</h3>
-          <div className="flex items-center gap-2 mt-0.5">
+          <div className="flex items-center gap-2 mt-0.5 flex-wrap">
             <span className="text-lg font-bold font-mono text-white">
               ${currentBalance.toFixed(2)}
             </span>
@@ -122,7 +122,7 @@ export const BalanceChart: React.FC<BalanceChartProps> = ({ balanceHistory, curr
         </div>
 
         {/* Time Range Tabs */}
-        <div className="flex gap-0.5 bg-[#0a0b0f] rounded-xl p-0.5 border border-[#1e2230]">
+        <div className="flex gap-0.5 bg-[#0a0b0f] rounded-xl p-0.5 border border-[#1e2230] self-start sm:self-auto shrink-0">
           {(['24H', '1W', '1M', '6M', 'ALL'] as TimeRange[]).map((r) => (
             <button
               key={r}
