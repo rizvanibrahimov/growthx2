@@ -82,6 +82,14 @@ export const LivePositionsView: React.FC<LivePositionsViewProps> = ({
         ? (pos.side === 'LONG' ? mark <= pos.sl : mark >= pos.sl)
         : false;
 
+      const tpPnl = pos.tp && ep > 0
+        ? (pos.side === 'LONG' ? (pos.tp - ep) * szC : (ep - pos.tp) * szC)
+        : null;
+
+      const slPnl = pos.sl && ep > 0
+        ? (pos.side === 'LONG' ? (pos.sl - ep) * szC : (ep - pos.sl) * szC)
+        : null;
+
       return {
         ...pos,
         cleanSym,
@@ -94,6 +102,8 @@ export const LivePositionsView: React.FC<LivePositionsViewProps> = ({
         liq,
         tpHit,
         slHit,
+        tpPnl,
+        slPnl,
         trend: trends[cleanSym],
       };
     });
@@ -421,10 +431,15 @@ export const LivePositionsView: React.FC<LivePositionsViewProps> = ({
                         {pos.tp ? (
                           <div
                             className={`flex items-center gap-1 ${
-                              pos.tpHit ? 'text-emerald-400 font-bold' : 'text-emerald-400/70'
+                              pos.tpHit ? 'text-emerald-400 font-bold' : 'text-emerald-400/80'
                             }`}
                           >
                             <span>TP: ${formatPrice(pos.tp)}</span>
+                            {pos.tpPnl !== null && (
+                              <span className="text-emerald-300 font-semibold">
+                                ({pos.tpPnl >= 0 ? '+' : ''}${pos.tpPnl.toFixed(2)})
+                              </span>
+                            )}
                             {pos.tpHit && (
                               <span className="text-[8px] bg-emerald-500 text-black px-1 rounded font-bold">
                                 Hit
@@ -435,10 +450,15 @@ export const LivePositionsView: React.FC<LivePositionsViewProps> = ({
                         {pos.sl ? (
                           <div
                             className={`flex items-center gap-1 ${
-                              pos.slHit ? 'text-rose-400 font-bold' : 'text-rose-400/70'
+                              pos.slHit ? 'text-rose-400 font-bold' : 'text-rose-400/80'
                             }`}
                           >
                             <span>SL: ${formatPrice(pos.sl)}</span>
+                            {pos.slPnl !== null && (
+                              <span className="text-rose-300 font-semibold">
+                                ({pos.slPnl >= 0 ? '+' : ''}${pos.slPnl.toFixed(2)})
+                              </span>
+                            )}
                             {pos.slHit && (
                               <span className="text-[8px] bg-rose-500 text-white px-1 rounded font-bold">
                                 Hit
@@ -592,13 +612,23 @@ export const LivePositionsView: React.FC<LivePositionsViewProps> = ({
                   {(pos.tp || pos.sl) && (
                     <div className="flex gap-1.5 text-[10px] font-mono">
                       {pos.tp ? (
-                        <div className="flex-1 bg-emerald-500/10 border border-emerald-500/30 p-1 rounded-lg text-emerald-400 truncate">
-                          TP: ${formatPrice(pos.tp)}
+                        <div className="flex flex-col flex-1 bg-emerald-500/10 border border-emerald-500/30 p-1.5 rounded-lg text-emerald-400 min-w-0">
+                          <span className="truncate">TP: ${formatPrice(pos.tp)}</span>
+                          {pos.tpPnl !== null && (
+                            <span className="text-[9px] font-bold text-emerald-300 truncate">
+                              Est. {pos.tpPnl >= 0 ? '+' : ''}${pos.tpPnl.toFixed(2)}
+                            </span>
+                          )}
                         </div>
                       ) : null}
                       {pos.sl ? (
-                        <div className="flex-1 bg-rose-500/10 border border-rose-500/30 p-1 rounded-lg text-rose-400 truncate">
-                          SL: ${formatPrice(pos.sl)}
+                        <div className="flex flex-col flex-1 bg-rose-500/10 border border-rose-500/30 p-1.5 rounded-lg text-rose-400 min-w-0">
+                          <span className="truncate">SL: ${formatPrice(pos.sl)}</span>
+                          {pos.slPnl !== null && (
+                            <span className="text-[9px] font-bold text-rose-300 truncate">
+                              Est. {pos.slPnl >= 0 ? '+' : ''}${pos.slPnl.toFixed(2)}
+                            </span>
+                          )}
                         </div>
                       ) : null}
                     </div>

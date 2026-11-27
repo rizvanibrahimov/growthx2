@@ -1,4 +1,4 @@
-﻿import React, { useEffect, useState } from 'react';
+﻿import React, { useEffect, useState, useMemo } from 'react';
 import API from '../services/api';
 import toast from 'react-hot-toast';
 import { 
@@ -9,6 +9,7 @@ import {
 import { LivePositionsView } from '../components/LivePositionsView';
 import { LivePositionModal } from '../components/LivePositionModal';
 import { BalanceChart } from '../components/BalanceChart';
+import { useBinancePrices, normalizeSymbol } from '../services/useBinancePrices';
 
 export const AdminDashboard: React.FC = () => {
   const [users, setUsers] = useState<any[]>([]);
@@ -286,6 +287,37 @@ export const AdminDashboard: React.FC = () => {
     }
   };
 
+  const activeSymbols = useMemo(() => {
+    const syms: string[] = [];
+    users.forEach((u) => {
+      (u.livePositions || []).forEach((p: any) => {
+        if (p.status === 'OPEN') syms.push(normalizeSymbol(p.symbol));
+      });
+    });
+    return Array.from(new Set(syms));
+  }, [users]);
+
+  const { prices } = useBinancePrices(activeSymbols);
+
+  const getUserUnrealizedPnL = (user: any) => {
+    return (user?.livePositions || [])
+      .filter((p: any) => p.status === 'OPEN')
+      .reduce((sum: number, pos: any) => {
+        const cleanSym = normalizeSymbol(pos.symbol);
+        const livePrice = prices[cleanSym] || prices[pos.symbol];
+        if (!livePrice || livePrice <= 0 || !pos.entryPrice) return sum;
+        const szC = (pos.margin * pos.leverage) / pos.entryPrice;
+        const pnl = pos.side === 'LONG'
+          ? (livePrice - pos.entryPrice) * szC
+          : (pos.entryPrice - livePrice) * szC;
+        return sum + pnl;
+      }, 0);
+  };
+
+  const getUserLiveBalance = (user: any) => {
+    return Math.max(0, (user?.availableBalance || 0) + getUserUnrealizedPnL(user));
+  };
+
   if (loading) {
     return <div className="p-8 text-center text-gray-400">Loading terminal...</div>;
   }
@@ -436,7 +468,7 @@ export const AdminDashboard: React.FC = () => {
                       <div>
                         <div className="text-[10px] text-gray-500 uppercase">Live Balance</div>
                         <div className="text-base font-bold text-emerald-400 font-mono">
-                          ${u.availableBalance.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                          ${getUserLiveBalance(u).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                         </div>
                       </div>
                       <ChevronRight className="w-4 h-4 text-gray-600 shrink-0" />
@@ -477,8 +509,17 @@ export const AdminDashboard: React.FC = () => {
                 <div className="mt-3 bg-[#0a0b0f] p-3.5 rounded-xl border border-[#1e2030]">
                   <div className="text-[10px] text-gray-500 uppercase font-semibold">Client's Visible Balance</div>
                   <div className="text-2xl font-extrabold text-emerald-400 font-mono mt-0.5">
-                    ${selectedUser.availableBalance.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                    ${getUserLiveBalance(selectedUser).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                   </div>
+                  {(selectedUser.livePositions || []).some((p: any) => p.status === 'OPEN') && (
+                    <div className="mt-1.5 flex items-center gap-2 text-[11px] font-mono text-gray-400 flex-wrap">
+                      <span>Settled: ${selectedUser.availableBalance.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                      <span className="text-gray-600">•</span>
+                      <span className={getUserUnrealizedPnL(selectedUser) >= 0 ? 'text-emerald-400' : 'text-rose-400'}>
+                        Unrealized: {getUserUnrealizedPnL(selectedUser) >= 0 ? '+' : ''}${getUserUnrealizedPnL(selectedUser).toFixed(2)}
+                      </span>
+                    </div>
+                  )}
                 </div>
 
                 {/* Login & Activity Metadata */}
