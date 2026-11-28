@@ -1,8 +1,8 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useBinancePrices, normalizeSymbol } from '../services/useBinancePrices';
 import { 
   TrendingUp, TrendingDown, Activity, AlertCircle, 
-  Trash2, Plus, Zap
+  Trash2, Plus, Zap, Edit2, X
 } from 'lucide-react';
 import API from '../services/api';
 import toast from 'react-hot-toast';
@@ -36,6 +36,41 @@ export const LivePositionsView: React.FC<LivePositionsViewProps> = ({
   onRefresh,
   onOpenAddModal,
 }) => {
+  // Edit TP/SL Modal state
+  const [editingPosition, setEditingPosition] = useState<any | null>(null);
+  const [editTp, setEditTp] = useState<string>('');
+  const [editSl, setEditSl] = useState<string>('');
+  const [savingTpSl, setSavingTpSl] = useState(false);
+
+  const openEditTpSlModal = (pos: any) => {
+    setEditingPosition(pos);
+    setEditTp(pos.tp !== undefined && pos.tp !== null ? String(pos.tp) : '');
+    setEditSl(pos.sl !== undefined && pos.sl !== null ? String(pos.sl) : '');
+  };
+
+  const handleSaveTpSl = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingPosition) return;
+
+    setSavingTpSl(true);
+    try {
+      const res = await API.patch(`/admin/live-positions/${editingPosition.id}/tpsl`, {
+        tp: editTp.trim() !== '' ? parseFloat(editTp) : null,
+        sl: editSl.trim() !== '' ? parseFloat(editSl) : null,
+      });
+
+      if (res.data.success) {
+        toast.success(`TP / SL updated for ${editingPosition.symbol}`);
+        setEditingPosition(null);
+        if (onRefresh) onRefresh();
+      }
+    } catch (err: any) {
+      toast.error(err.response?.data?.error || 'Failed to update TP/SL');
+    } finally {
+      setSavingTpSl(false);
+    }
+  };
+
   // Collect symbols
   const activeSymbols = useMemo(() => {
     return Array.from(new Set(positions.map(p => normalizeSymbol(p.symbol))));
@@ -427,46 +462,60 @@ export const LivePositionsView: React.FC<LivePositionsViewProps> = ({
                       </td>
 
                       {/* TP / SL */}
-                      <td className="px-3.5 py-3 font-mono text-[10px] space-y-0.5">
-                        {pos.tp ? (
-                          <div
-                            className={`flex items-center gap-1 ${
-                              pos.tpHit ? 'text-emerald-400 font-bold' : 'text-emerald-400/80'
-                            }`}
-                          >
-                            <span>TP: ${formatPrice(pos.tp)}</span>
-                            {pos.tpPnl !== null && (
-                              <span className="text-emerald-300 font-semibold">
-                                ({pos.tpPnl >= 0 ? '+' : ''}${pos.tpPnl.toFixed(2)})
-                              </span>
-                            )}
-                            {pos.tpHit && (
-                              <span className="text-[8px] bg-emerald-500 text-black px-1 rounded font-bold">
-                                Hit
-                              </span>
-                            )}
+                      <td className="px-3.5 py-3 font-mono text-[10px]">
+                        <div className="flex items-center gap-2">
+                          <div className="space-y-0.5">
+                            {pos.tp ? (
+                              <div
+                                className={`flex items-center gap-1 ${
+                                  pos.tpHit ? 'text-emerald-400 font-bold' : 'text-emerald-400/80'
+                                }`}
+                              >
+                                <span>TP: ${formatPrice(pos.tp)}</span>
+                                {pos.tpPnl !== null && (
+                                  <span className="text-emerald-300 font-semibold">
+                                    ({pos.tpPnl >= 0 ? '+' : ''}${pos.tpPnl.toFixed(2)})
+                                  </span>
+                                )}
+                                {pos.tpHit && (
+                                  <span className="text-[8px] bg-emerald-500 text-black px-1 rounded font-bold">
+                                    Hit
+                                  </span>
+                                )}
+                              </div>
+                            ) : null}
+                            {pos.sl ? (
+                              <div
+                                className={`flex items-center gap-1 ${
+                                  pos.slHit ? 'text-rose-400 font-bold' : 'text-rose-400/80'
+                                }`}
+                              >
+                                <span>SL: ${formatPrice(pos.sl)}</span>
+                                {pos.slPnl !== null && (
+                                  <span className="text-rose-300 font-semibold">
+                                    ({pos.slPnl >= 0 ? '+' : ''}${pos.slPnl.toFixed(2)})
+                                  </span>
+                                )}
+                                {pos.slHit && (
+                                  <span className="text-[8px] bg-rose-500 text-white px-1 rounded font-bold">
+                                    Hit
+                                  </span>
+                                )}
+                              </div>
+                            ) : null}
+                            {!pos.tp && !pos.sl && <span className="text-gray-500">—</span>}
                           </div>
-                        ) : null}
-                        {pos.sl ? (
-                          <div
-                            className={`flex items-center gap-1 ${
-                              pos.slHit ? 'text-rose-400 font-bold' : 'text-rose-400/80'
-                            }`}
-                          >
-                            <span>SL: ${formatPrice(pos.sl)}</span>
-                            {pos.slPnl !== null && (
-                              <span className="text-rose-300 font-semibold">
-                                ({pos.slPnl >= 0 ? '+' : ''}${pos.slPnl.toFixed(2)})
-                              </span>
-                            )}
-                            {pos.slHit && (
-                              <span className="text-[8px] bg-rose-500 text-white px-1 rounded font-bold">
-                                Hit
-                              </span>
-                            )}
-                          </div>
-                        ) : null}
-                        {!pos.tp && !pos.sl && <span className="text-gray-500">—</span>}
+
+                          {isAdmin && (
+                            <button
+                              onClick={() => openEditTpSlModal(pos)}
+                              title="Edit TP / SL"
+                              className="p-1 rounded bg-[#1e2230] hover:bg-[#2a2f45] text-gray-400 hover:text-amber-400 transition shrink-0 ml-1"
+                            >
+                              <Edit2 className="w-3 h-3" />
+                            </button>
+                          )}
+                        </div>
                       </td>
 
                       {/* Admin Actions */}
@@ -609,8 +658,8 @@ export const LivePositionsView: React.FC<LivePositionsViewProps> = ({
                   </div>
 
                   {/* TP / SL if present */}
-                  {(pos.tp || pos.sl) && (
-                    <div className="flex gap-1.5 text-[10px] font-mono">
+                  <div className="flex items-center gap-1.5 text-[10px] font-mono">
+                    <div className="flex-1 flex gap-1.5 min-w-0">
                       {pos.tp ? (
                         <div className="flex flex-col flex-1 bg-emerald-500/10 border border-emerald-500/30 p-1.5 rounded-lg text-emerald-400 min-w-0">
                           <span className="truncate">TP: ${formatPrice(pos.tp)}</span>
@@ -631,13 +680,157 @@ export const LivePositionsView: React.FC<LivePositionsViewProps> = ({
                           )}
                         </div>
                       ) : null}
+                      {!pos.tp && !pos.sl && (
+                        <div className="flex-1 bg-[#171922] p-1.5 rounded-lg text-gray-500 text-center">
+                          No TP / SL Set
+                        </div>
+                      )}
                     </div>
-                  )}
+
+                    {isAdmin && (
+                      <button
+                        onClick={() => openEditTpSlModal(pos)}
+                        title="Edit TP / SL"
+                        className="p-2 rounded-xl bg-[#1e2230] hover:bg-[#2a2f45] text-gray-400 hover:text-amber-400 transition shrink-0 flex items-center justify-center border border-[#2a2d40]"
+                      >
+                        <Edit2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
                 </div>
               );
             })}
           </div>
         </>
+      )}
+
+      {/* EDIT TP / SL MODAL (BINANCE STYLE) */}
+      {editingPosition && (
+        <div className="fixed inset-0 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+          <div className="bg-[#12141c] border border-[#262a40] rounded-2xl max-w-sm w-full p-5 space-y-4 shadow-2xl">
+            <div className="flex items-center justify-between pb-3 border-b border-[#1e2230]">
+              <div className="flex items-center gap-2">
+                <span
+                  className={`text-[9px] font-black px-1.5 py-0.5 rounded ${
+                    editingPosition.side === 'LONG'
+                      ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/40'
+                      : 'bg-rose-500/20 text-rose-400 border border-rose-500/40'
+                  }`}
+                >
+                  {editingPosition.side}
+                </span>
+                <span className="font-bold text-white font-mono text-sm">{editingPosition.symbol}</span>
+                <span className="text-[10px] text-amber-400 font-semibold px-1 rounded bg-[#1e2230]">
+                  {editingPosition.leverage}x
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditingPosition(null)}
+                className="text-gray-400 hover:text-white p-1 rounded-lg hover:bg-[#1e2230] transition"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Position Info Strip */}
+            <div className="grid grid-cols-2 gap-2 bg-[#0a0b0f] p-2.5 rounded-xl border border-[#1e2030] text-xs font-mono">
+              <div>
+                <span className="text-[10px] text-gray-500 block">Entry Price</span>
+                <span className="text-white font-bold">${formatPrice(editingPosition.entryPrice)}</span>
+              </div>
+              <div className="text-right">
+                <span className="text-[10px] text-gray-500 block">Mark Price</span>
+                <span className="text-emerald-400 font-bold">${formatPrice(editingPosition.mark)}</span>
+              </div>
+            </div>
+
+            <form onSubmit={handleSaveTpSl} className="space-y-3.5">
+              {/* Take Profit (TP) */}
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="text-xs font-semibold text-emerald-400 flex items-center gap-1">
+                    <span>Take Profit (TP) Price</span>
+                  </label>
+                  <span className="text-[10px] text-gray-500">
+                    {editingPosition.side === 'LONG' ? '> Entry' : '< Entry'}
+                  </span>
+                </div>
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  placeholder="e.g. 98500 or leave empty"
+                  value={editTp}
+                  onChange={(e) => setEditTp(e.target.value.replace(/[^0-9.]/g, ''))}
+                  className="w-full bg-[#0a0b0f] border border-[#1e2030] focus:border-emerald-500 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none font-mono"
+                />
+                {editTp && !isNaN(parseFloat(editTp)) && editingPosition.entryPrice > 0 && (
+                  <div className="text-[10px] text-emerald-400 font-mono mt-1">
+                    Est. Profit:{' '}
+                    {(() => {
+                      const tpVal = parseFloat(editTp);
+                      const szC = (editingPosition.margin * editingPosition.leverage) / editingPosition.entryPrice;
+                      const pnl = editingPosition.side === 'LONG'
+                        ? (tpVal - editingPosition.entryPrice) * szC
+                        : (editingPosition.entryPrice - tpVal) * szC;
+                      return `${pnl >= 0 ? '+' : ''}$${pnl.toFixed(2)}`;
+                    })()}
+                  </div>
+                )}
+              </div>
+
+              {/* Stop Loss (SL) */}
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="text-xs font-semibold text-rose-400 flex items-center gap-1">
+                    <span>Stop Loss (SL) Price</span>
+                  </label>
+                  <span className="text-[10px] text-gray-500">
+                    {editingPosition.side === 'LONG' ? '< Entry' : '> Entry'}
+                  </span>
+                </div>
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  placeholder="e.g. 92000 or leave empty"
+                  value={editSl}
+                  onChange={(e) => setEditSl(e.target.value.replace(/[^0-9.]/g, ''))}
+                  className="w-full bg-[#0a0b0f] border border-[#1e2030] focus:border-rose-500 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none font-mono"
+                />
+                {editSl && !isNaN(parseFloat(editSl)) && editingPosition.entryPrice > 0 && (
+                  <div className="text-[10px] text-rose-400 font-mono mt-1">
+                    Est. Loss:{' '}
+                    {(() => {
+                      const slVal = parseFloat(editSl);
+                      const szC = (editingPosition.margin * editingPosition.leverage) / editingPosition.entryPrice;
+                      const pnl = editingPosition.side === 'LONG'
+                        ? (slVal - editingPosition.entryPrice) * szC
+                        : (editingPosition.entryPrice - slVal) * szC;
+                      return `${pnl >= 0 ? '+' : ''}$${pnl.toFixed(2)}`;
+                    })()}
+                  </div>
+                )}
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#1e2230]">
+                <button
+                  type="button"
+                  onClick={() => setEditingPosition(null)}
+                  className="px-3.5 py-2 rounded-xl text-xs text-gray-400 hover:text-white bg-[#1e2030] transition"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingTpSl}
+                  className="px-4 py-2 rounded-xl text-xs font-bold text-black bg-gradient-to-r from-emerald-500 to-teal-500 hover:brightness-110 transition disabled:opacity-50"
+                >
+                  {savingTpSl ? 'Saving...' : 'Confirm'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
       )}
     </div>
   );

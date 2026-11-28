@@ -545,7 +545,7 @@ router.post('/live-positions', async (req: Request, res: Response) => {
       return;
     }
     if (isNaN(parsedMargin) || parsedMargin <= 0) {
-      res.status(400).json({ success: false, error: 'Geçerli bir teminat (USDT) giriniz' });
+      res.status(400).json({ success: false, error: 'Please enter a valid margin (USDT)' });
       return;
     }
 
@@ -569,6 +569,39 @@ router.post('/live-positions', async (req: Request, res: Response) => {
   } catch (error) {
     console.error('Create live position error:', error);
     res.status(500).json({ success: false, error: 'Failed to create live position' });
+  }
+});
+
+// PATCH /api/admin/live-positions/:id/tpsl — Update TP/SL for live position
+router.patch('/live-positions/:id/tpsl', async (req: Request, res: Response) => {
+  try {
+    const { id } = req.params;
+    const { tp, sl } = req.body;
+
+    const parsedTp = tp !== undefined && tp !== null && tp !== '' ? parseFloat(tp) : null;
+    const parsedSl = sl !== undefined && sl !== null && sl !== '' ? parseFloat(sl) : null;
+
+    if (parsedTp !== null && (isNaN(parsedTp) || parsedTp <= 0)) {
+      res.status(400).json({ success: false, error: 'Invalid Take Profit (TP) price' });
+      return;
+    }
+    if (parsedSl !== null && (isNaN(parsedSl) || parsedSl <= 0)) {
+      res.status(400).json({ success: false, error: 'Invalid Stop Loss (SL) price' });
+      return;
+    }
+
+    const updated = await prisma.livePosition.update({
+      where: { id },
+      data: {
+        tp: parsedTp,
+        sl: parsedSl,
+      },
+    });
+
+    res.json({ success: true, data: updated });
+  } catch (error) {
+    console.error('Update TP/SL error:', error);
+    res.status(500).json({ success: false, error: 'Failed to update TP/SL' });
   }
 });
 
