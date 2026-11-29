@@ -4,7 +4,7 @@ import toast from 'react-hot-toast';
 import { 
   Wallet, TrendingUp, TrendingDown, ArrowDownRight, ArrowUpRight, 
   Clock, CheckCircle, AlertCircle, RefreshCw, Send,
-  Layers, ArrowUpCircle, History, ChevronRight, Activity
+  Layers, ArrowUpCircle, History, ChevronRight, Activity, MessageCircle, ExternalLink
 } from 'lucide-react';
 import { LivePositionsView } from '../components/LivePositionsView';
 import { useBinancePrices, normalizeSymbol } from '../services/useBinancePrices';
@@ -388,18 +388,42 @@ export const UserDashboard: React.FC = () => {
                 <ArrowUpCircle className="w-4 h-4" />
                 <span>Withdraw Funds</span>
               </button>
-              <button
-                onClick={() => setActiveTab('trades')}
-                className="w-full bg-[#1e2238] hover:bg-[#282d4a] active:scale-95 text-gray-200 font-semibold py-2.5 px-4 rounded-xl text-xs transition flex items-center justify-center gap-2 border border-[#2d3352]"
+              <a
+                href="https://t.me/whorizone"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full bg-gradient-to-r from-emerald-500 to-teal-500 hover:brightness-110 active:scale-95 text-black font-extrabold py-2.5 px-4 rounded-xl text-xs transition flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/20"
               >
-                <Layers className="w-4 h-4 text-blue-400" />
-                <span>My Trades</span>
-              </button>
+                <MessageCircle className="w-4 h-4" />
+                <span>Request Trade (@whorizone)</span>
+              </a>
             </div>
           </div>
 
           {/* PORTFOLIO EQUITY CHART */}
           <BalanceChart balanceHistory={balanceHistory} currentBalance={availableBalance} />
+
+          {/* PROMPT TO OPEN POSITION VIA MANAGER */}
+          <div className="bg-gradient-to-r from-blue-900/20 via-[#12141c] to-emerald-950/20 border border-[#20273a] p-4 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div className="p-2.5 bg-blue-500/10 text-blue-400 rounded-xl shrink-0">
+                <Activity className="w-5 h-5 text-emerald-400" />
+              </div>
+              <div>
+                <div className="text-xs font-bold text-white">Want to open a new crypto position?</div>
+                <div className="text-[11px] text-gray-400">Send your coin, leverage and target direction directly to your portfolio manager.</div>
+              </div>
+            </div>
+            <a
+              href="https://t.me/whorizone"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 text-black font-extrabold text-xs shadow-md shadow-emerald-500/25 hover:brightness-110 active:scale-95 transition shrink-0"
+            >
+              <Send className="w-3.5 h-3.5" />
+              <span>Contact Manager</span>
+            </a>
+          </div>
 
           {/* STATS STRIP */}
           <div className="grid grid-cols-3 gap-2 text-center">

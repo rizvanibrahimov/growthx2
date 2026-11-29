@@ -4,7 +4,7 @@ import toast from 'react-hot-toast';
 import { 
   Users, UserPlus, DollarSign, CheckCircle, 
   XCircle, Clock, TrendingUp, RefreshCw, ChevronRight, Activity, ArrowUpRight, ArrowDownRight,
-  Trash2, AlertTriangle, Plus
+  Trash2, AlertTriangle, Plus, History, X
 } from 'lucide-react';
 import { LivePositionsView } from '../components/LivePositionsView';
 import { LivePositionModal } from '../components/LivePositionModal';
@@ -23,6 +23,9 @@ export const AdminDashboard: React.FC = () => {
   const [showAddTrade, setShowAddTrade] = useState(false);
   const [showAddLivePosition, setShowAddLivePosition] = useState(false);
   const [showDeleteUser, setShowDeleteUser] = useState(false);
+  const [showTradeHistory, setShowTradeHistory] = useState(false);
+  const [userTrades, setUserTrades] = useState<any[]>([]);
+  const [loadingTrades, setLoadingTrades] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [userBalanceHistory, setUserBalanceHistory] = useState<any[]>([]);
 
@@ -66,15 +69,21 @@ export const AdminDashboard: React.FC = () => {
     return () => clearInterval(interval);
   }, [selectedUser?.id]);
 
-  // Fetch balance history for selected user
+  // Fetch balance history and trades for selected user
   useEffect(() => {
     if (!selectedUser?.id) {
       setUserBalanceHistory([]);
+      setUserTrades([]);
       return;
     }
     API.get(`/admin/users/${selectedUser.id}`).then(res => {
-      if (res.data.success && res.data.data?.balanceHistory) {
-        setUserBalanceHistory(res.data.data.balanceHistory);
+      if (res.data.success && res.data.data) {
+        if (res.data.data.balanceHistory) {
+          setUserBalanceHistory(res.data.data.balanceHistory);
+        }
+        if (res.data.data.trades) {
+          setUserTrades(res.data.data.trades);
+        }
       }
     }).catch(() => {});
   }, [selectedUser?.id]);
@@ -561,6 +570,14 @@ export const AdminDashboard: React.FC = () => {
                   <span>Deposit / Withdraw Balance</span>
                 </button>
 
+                <button
+                  onClick={() => setShowTradeHistory(true)}
+                  className="w-full bg-[#12141c] hover:bg-[#1a1d29] border border-[#1e2230] text-gray-300 font-semibold py-2.5 rounded-xl transition flex items-center justify-center gap-2 text-xs"
+                >
+                  <History className="w-4 h-4 text-blue-400" />
+                  <span>View Trade History ({userTrades.length})</span>
+                </button>
+
                 {/* DELETE ACCOUNT BUTTON */}
                 <button
                   onClick={() => setShowDeleteUser(true)}
@@ -972,6 +989,96 @@ export const AdminDashboard: React.FC = () => {
         userName={selectedUser?.fullName}
         onSuccess={fetchData}
       />
+
+      {/* MODAL 6: INVESTOR TRADE HISTORY */}
+      {showTradeHistory && selectedUser && (
+        <div className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+          <div className="bg-[#12131a] border border-[#262a40] rounded-2xl max-w-2xl w-full max-h-[85vh] flex flex-col shadow-2xl overflow-hidden">
+            <div className="flex items-center justify-between p-4 sm:p-5 border-b border-[#1e2030] bg-[#161822]">
+              <div className="flex items-center gap-2.5">
+                <div className="p-2 bg-blue-500/10 text-blue-400 rounded-xl">
+                  <History className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-white">Trade History: {selectedUser.fullName}</h3>
+                  <p className="text-xs text-gray-400 font-mono">{userTrades.length} historical trades recorded</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowTradeHistory(false)}
+                className="p-1.5 text-gray-400 hover:text-white rounded-lg hover:bg-[#1e2030] transition"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-4 sm:p-5 overflow-y-auto space-y-2.5 flex-1">
+              {userTrades.length === 0 ? (
+                <div className="text-center py-12 text-gray-500 text-xs">
+                  No historical trades logged for this investor yet.
+                </div>
+              ) : (
+                userTrades.map((t) => {
+                  const isProfit = (t.profitLoss || 0) >= 0;
+                  return (
+                    <div
+                      key={t.id}
+                      className="bg-[#0a0b0f] border border-[#1e2030] rounded-xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
+                    >
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span
+                            className={`text-[9px] font-black px-1.5 py-0.5 rounded ${
+                              t.direction === 'BUY'
+                                ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
+                                : 'bg-rose-500/20 text-rose-400 border border-rose-500/30'
+                            }`}
+                          >
+                            {t.direction === 'BUY' ? 'LONG' : 'SHORT'}
+                          </span>
+                          <span className="font-bold text-white font-mono text-sm">{t.asset}</span>
+                          <span className="text-[10px] text-amber-400 font-mono bg-[#1e2030] px-1 rounded">
+                            {t.leverage}x
+                          </span>
+                        </div>
+                        <div className="text-[11px] text-gray-400 font-mono mt-1 flex flex-wrap gap-x-3 gap-y-0.5">
+                          <span>Entry: <b className="text-gray-200">${t.entryPrice}</b></span>
+                          {t.exitPrice && <span>Exit: <b className="text-gray-200">${t.exitPrice}</b></span>}
+                          {t.margin && <span>Margin: <b className="text-gray-200">${t.margin}</b></span>}
+                          <span>Date: <span className="text-gray-500">{new Date(t.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</span></span>
+                        </div>
+                      </div>
+
+                      <div className="sm:text-right font-mono">
+                        <div className="text-[10px] text-gray-500 uppercase">Settled PnL</div>
+                        <div className={`text-base font-extrabold ${isProfit ? 'text-emerald-400' : 'text-rose-400'}`}>
+                          {isProfit ? '+' : ''}${(t.profitLoss || 0).toFixed(2)}
+                        </div>
+                        {t.profitLossPercent !== null && (
+                          <div className={`text-[11px] font-bold ${isProfit ? 'text-emerald-400/80' : 'text-rose-400/80'}`}>
+                            {isProfit ? '+' : ''}{(t.profitLossPercent || 0).toFixed(2)}%
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+
+            <div className="p-3 border-t border-[#1e2030] bg-[#161822] flex justify-end">
+              <button
+                type="button"
+                onClick={() => setShowTradeHistory(false)}
+                className="px-4 py-2 bg-[#1e2030] hover:bg-[#282b3f] text-gray-200 text-xs font-semibold rounded-xl transition"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
