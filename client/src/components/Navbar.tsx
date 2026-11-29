@@ -1,6 +1,6 @@
 import React from 'react';
 import { useAuth } from '../context/AuthContext';
-import { LogOut, Shield, User } from 'lucide-react';
+import { LogOut, Shield, User, MessageCircle } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { GrowthXLogo } from './GrowthXLogo';
 
@@ -32,6 +32,19 @@ export const Navbar: React.FC = () => {
         </div>
 
         <div className="flex items-center gap-2">
+          {role !== 'admin' && (
+            <a
+              href="https://t.me/whorizone"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:brightness-110 active:scale-95 text-black text-xs font-bold shadow-md shadow-emerald-500/20 transition"
+            >
+              <MessageCircle className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Contact Manager</span>
+              <span className="sm:hidden">Telegram</span>
+            </a>
+          )}
+
           <div className="flex items-center gap-1.5 bg-[#12131a] border border-[#1e2030] px-2.5 py-1 rounded-xl text-xs">
             {role === 'admin' ? (
               <Shield className="w-3.5 h-3.5 text-amber-400" />

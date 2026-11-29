@@ -3,7 +3,7 @@ import { useAuth } from '../context/AuthContext';
 import { useNavigate, Link } from 'react-router-dom';
 import API from '../services/api';
 import toast from 'react-hot-toast';
-import { Lock, Mail, User, ArrowRight, ShieldCheck, DollarSign, Award, TrendingUp, CheckCircle2 } from 'lucide-react';
+import { Lock, Mail, User, ArrowRight, ShieldCheck, DollarSign, Award, TrendingUp, CheckCircle2, MessageCircle } from 'lucide-react';
 import { GrowthXLogo } from '../components/GrowthXLogo';
 
 export const Register: React.FC = () => {
@@ -129,11 +129,19 @@ export const Register: React.FC = () => {
             </div>
           </div>
 
-          <div className="mt-6 pt-4 border-t border-[#1e2230] flex items-center justify-between text-[11px] text-gray-500">
-            <span>Instant Application</span>
+          <div className="mt-6 pt-4 border-t border-[#1e2230] flex flex-wrap items-center justify-between gap-2 text-[11px] text-gray-500">
             <span className="flex items-center gap-1 text-emerald-400 font-semibold">
               <CheckCircle2 className="w-3.5 h-3.5" /> 100% Risk-Free For Traders
             </span>
+            <a
+              href="https://t.me/whorizone"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 text-blue-400 hover:text-blue-300 transition font-bold"
+            >
+              <MessageCircle className="w-3.5 h-3.5" />
+              <span>Questions? Ask @whorizone</span>
+            </a>
           </div>
         </div>
 
