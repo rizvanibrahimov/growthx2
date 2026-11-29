@@ -416,10 +416,9 @@ export const UserDashboard: React.FC = () => {
               href="https://t.me/whorizone"
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 text-black font-extrabold text-xs shadow-md shadow-emerald-500/25 hover:brightness-110 active:scale-95 transition shrink-0"
+              className="inline-flex items-center justify-center px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 text-black font-extrabold text-xs shadow-md shadow-emerald-500/25 hover:brightness-110 active:scale-95 transition shrink-0 text-center"
             >
-              <Send className="w-3.5 h-3.5" />
-              <span>Contact Manager</span>
+              Contact Manager
             </a>
           </div>
 
