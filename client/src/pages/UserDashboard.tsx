@@ -4,12 +4,12 @@ import toast from 'react-hot-toast';
 import { 
   Wallet, TrendingUp, TrendingDown, ArrowDownRight, ArrowUpRight, 
   Clock, CheckCircle, AlertCircle, RefreshCw, Send,
-  Layers, ArrowUpCircle, History, ChevronRight, Activity, MessageCircle, ExternalLink
+  Layers, ArrowUpCircle, History, ChevronRight, Activity, MessageCircle, ExternalLink,
+  BookOpen, ShieldCheck, DollarSign, Award, Target, X
 } from 'lucide-react';
 import { LivePositionsView } from '../components/LivePositionsView';
 import { useBinancePrices, normalizeSymbol } from '../services/useBinancePrices';
 import { BalanceChart } from '../components/BalanceChart';
-import { OrderModal } from '../components/OrderModal';
 
 interface NetworkOption {
   id: string;
@@ -23,15 +23,13 @@ interface NetworkOption {
 }
 
 export const UserDashboard: React.FC = () => {
-  const [activeTab, setActiveTab] = useState<'home' | 'orders' | 'live' | 'trades' | 'withdraw' | 'history'>('home');
+  const [activeTab, setActiveTab] = useState<'home' | 'live' | 'trades' | 'withdraw' | 'history'>('home');
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState<any>(null);
   const [trades, setTrades] = useState<any[]>([]);
   const [withdrawals, setWithdrawals] = useState<any[]>([]);
   const [balanceHistory, setBalanceHistory] = useState<any[]>([]);
   const [livePositions, setLivePositions] = useState<any[]>([]);
-  const [orderRequests, setOrderRequests] = useState<any[]>([]);
-  const [orderModalOpen, setOrderModalOpen] = useState(false);
   const [reloading, setReloading] = useState(false);
   const [cooldownTimeLeft, setCooldownTimeLeft] = useState<{ hours: number; minutes: number; seconds: number; canReload: boolean }>({ hours: 0, minutes: 0, seconds: 0, canReload: false });
 
@@ -95,20 +93,18 @@ export const UserDashboard: React.FC = () => {
 
   const fetchData = async () => {
     try {
-      const [dashRes, tradesRes, withRes, histRes, liveRes, ordersRes] = await Promise.all([
+      const [dashRes, tradesRes, withRes, histRes, liveRes] = await Promise.all([
         API.get('/user/dashboard'),
         API.get('/user/trades'),
         API.get('/user/withdrawals'),
         API.get('/user/balance-history'),
         API.get('/user/live-positions'),
-        API.get('/user/order-requests'),
       ]);
       setData(dashRes.data.data);
       setTrades(tradesRes.data.data);
       setWithdrawals(withRes.data.data);
       setBalanceHistory(histRes.data.data);
       setLivePositions(liveRes.data.data || []);
-      setOrderRequests(ordersRes.data.data || []);
     } catch (err) {
       toast.error('Failed to load portfolio data');
     } finally {
@@ -336,7 +332,7 @@ export const UserDashboard: React.FC = () => {
       </div>
 
       {/* TAB NAVIGATION PILLS */}
-      <div className="grid grid-cols-6 gap-1 p-1 bg-[#12131a] border border-[#1e2030] rounded-2xl mb-5 text-[11px] font-medium">
+      <div className="grid grid-cols-5 gap-1 p-1 bg-[#12131a] border border-[#1e2030] rounded-2xl mb-5 text-[11px] font-medium">
         <button
           onClick={() => setActiveTab('home')}
           className={`py-2 rounded-xl transition ${
@@ -344,17 +340,6 @@ export const UserDashboard: React.FC = () => {
           }`}
         >
           Overview
-        </button>
-        <button
-          onClick={() => setActiveTab('orders')}
-          className={`py-2 rounded-xl transition relative flex items-center justify-center gap-1 ${
-            activeTab === 'orders' ? 'bg-blue-600 text-white font-bold shadow-md shadow-blue-600/30' : 'text-gray-400 hover:text-white'
-          }`}
-        >
-          <span>Orders ({orderRequests.length})</span>
-          {orderRequests.some(o => o.status === 'PENDING') && (
-            <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" />
-          )}
         </button>
         <button
           onClick={() => setActiveTab('live')}
@@ -492,54 +477,16 @@ export const UserDashboard: React.FC = () => {
               >
                 Withdraw Funds {availableBalance < 100 && '(Min $100)'}
               </button>
-              <button
-                onClick={() => setOrderModalOpen(true)}
-                disabled={isEliminated}
-                className="w-full bg-gradient-to-r from-emerald-500 to-teal-500 hover:brightness-110 disabled:opacity-40 active:scale-95 text-black font-extrabold py-3 px-4 rounded-xl text-xs transition text-center shadow-lg shadow-emerald-500/20 truncate"
+              <a
+                href="https://t.me/whorizone"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full bg-gradient-to-r from-emerald-500 to-teal-500 hover:brightness-110 active:scale-95 text-black font-extrabold py-3 px-4 rounded-xl text-xs transition text-center shadow-lg shadow-emerald-500/20 truncate flex items-center justify-center gap-1.5"
               >
-                Submit Order
-              </button>
+                <span>İşlem Aç (@whorizone)</span>
+              </a>
             </div>
           </div>
-
-          {/* ACTIVE / PENDING CHALLENGE ORDERS WIDGET */}
-          {orderRequests.some((o) => o.status === 'PENDING' || o.status === 'ACTIVE') && (
-            <div className="bg-[#12141f] border border-[#232840] rounded-2xl p-4 space-y-3">
-              <div className="flex items-center justify-between text-xs font-bold text-white">
-                <span className="flex items-center gap-2">
-                  <Clock className="w-4 h-4 text-amber-400" />
-                  Active Challenge Order
-                </span>
-                <span className="text-[11px] font-mono text-gray-400">1 Position Max Rule</span>
-              </div>
-              {orderRequests.filter((o) => o.status === 'PENDING' || o.status === 'ACTIVE').map((ord) => (
-                <div key={ord.id} className="bg-[#0b0d14] border border-[#1b1f30] rounded-xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
-                  <div>
-                    <div className="flex items-center gap-2 font-mono font-bold text-white">
-                      <span>{ord.symbol}</span>
-                      <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${ord.direction === 'LONG' ? 'bg-emerald-500/20 text-emerald-400' : 'bg-rose-500/20 text-rose-400'}`}>
-                        {ord.direction} 10x
-                      </span>
-                      <span className="text-gray-400 font-normal">Margin: ${ord.margin.toFixed(2)}</span>
-                    </div>
-                    <div className="text-[11px] text-gray-400 mt-1 flex items-center gap-3">
-                      <span>Entry: <b className="text-white">${ord.entryPrice}</b></span>
-                      <span>TP: <b className="text-emerald-400">${ord.tp}</b> (+$10)</span>
-                      <span>SL: <b className="text-rose-400">${ord.sl}</b> (-$2)</span>
-                    </div>
-                  </div>
-                  <div className="sm:text-right">
-                    <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold ${
-                      ord.status === 'PENDING' ? 'bg-amber-400/15 text-amber-300 border border-amber-400/30' : 'bg-emerald-400/15 text-emerald-300 border border-emerald-400/30'
-                    }`}>
-                      <span className="w-2 h-2 rounded-full bg-current animate-pulse" />
-                      {ord.status === 'PENDING' ? 'Pending Admin Review' : 'Active in Market'}
-                    </span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
 
           {/* PORTFOLIO EQUITY CHART */}
           <BalanceChart balanceHistory={balanceHistory} currentBalance={availableBalance} />
@@ -605,112 +552,6 @@ export const UserDashboard: React.FC = () => {
               </div>
             )}
           </div>
-        </div>
-      )}
-
-      {/* --- TAB: CHALLENGE ORDERS --- */}
-      {activeTab === 'orders' && (
-        <div className="space-y-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <h2 className="text-base font-bold text-white">Challenge Orders</h2>
-              <p className="text-xs text-gray-400 mt-0.5">Submitted trade orders awaiting execution or settled by risk desk</p>
-            </div>
-            <button
-              onClick={() => setOrderModalOpen(true)}
-              disabled={isEliminated}
-              className="px-4 py-2 bg-gradient-to-r from-emerald-500 to-teal-500 text-black font-extrabold rounded-xl text-xs hover:brightness-110 active:scale-95 transition disabled:opacity-40"
-            >
-              + Submit New Order
-            </button>
-          </div>
-
-          {orderRequests.length === 0 ? (
-            <div className="bg-[#12131a] border border-[#1e2030] rounded-2xl p-10 text-center text-gray-500">
-              <Clock className="w-10 h-10 mx-auto mb-2 text-gray-600" />
-              <p className="text-sm font-medium text-gray-300">No Orders Submitted Yet</p>
-              <p className="text-xs text-gray-500 mt-1 max-w-sm mx-auto">
-                Submit an order form following the challenge risk rules (10x leverage, max $20 margin, $2 SL, max $10 TP).
-              </p>
-            </div>
-          ) : (
-            <div className="space-y-3">
-              {orderRequests.map((ord) => {
-                const isLong = ord.direction === 'LONG';
-                return (
-                  <div key={ord.id} className="bg-[#12131a] border border-[#1e2030] p-4 rounded-2xl space-y-2.5">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <span className="font-bold text-white text-sm tracking-wide">{ord.symbol}</span>
-                        <span className="text-[10px] font-bold text-amber-400 bg-amber-400/10 border border-amber-400/20 px-1.5 py-0.5 rounded font-mono">
-                          {ord.leverage}x Fixed
-                        </span>
-                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded flex items-center gap-1 ${
-                          isLong ? 'bg-emerald-500/15 text-emerald-400' : 'bg-rose-500/15 text-rose-400'
-                        }`}>
-                          {isLong ? <ArrowUpRight className="w-3 h-3" /> : <ArrowDownRight className="w-3 h-3" />}
-                          {ord.direction}
-                        </span>
-                      </div>
-
-                      <div>
-                        {ord.status === 'PENDING' && (
-                          <span className="inline-flex items-center gap-1 text-amber-400 bg-amber-400/10 border border-amber-400/20 px-2.5 py-1 rounded-full font-bold text-[11px]">
-                            <Clock className="w-3 h-3 animate-spin" /> Pending Review
-                          </span>
-                        )}
-                        {ord.status === 'ACTIVE' && (
-                          <span className="inline-flex items-center gap-1 text-blue-400 bg-blue-400/10 border border-blue-400/20 px-2.5 py-1 rounded-full font-bold text-[11px]">
-                            <Activity className="w-3 h-3 animate-pulse" /> Active Position
-                          </span>
-                        )}
-                        {ord.status === 'TP_HIT' && (
-                          <span className="inline-flex items-center gap-1 text-emerald-400 bg-emerald-400/10 border border-emerald-400/20 px-2.5 py-1 rounded-full font-bold text-[11px]">
-                            <CheckCircle className="w-3 h-3" /> TP Hit (+10.00$)
-                          </span>
-                        )}
-                        {ord.status === 'SL_HIT' && (
-                          <span className="inline-flex items-center gap-1 text-rose-400 bg-rose-400/10 border border-rose-400/20 px-2.5 py-1 rounded-full font-bold text-[11px]">
-                            <AlertCircle className="w-3 h-3" /> Stop Hit (-2.00$)
-                          </span>
-                        )}
-                        {ord.status === 'REJECTED' && (
-                          <span className="inline-flex items-center gap-1 text-gray-400 bg-gray-500/10 border border-gray-500/20 px-2.5 py-1 rounded-full font-bold text-[11px]">
-                            Rejected
-                          </span>
-                        )}
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs text-gray-300 pt-2 border-t border-[#1e2030] font-mono">
-                      <div>
-                        <span className="text-[10px] text-gray-500 block">MARGIN</span>
-                        <span>${ord.margin.toFixed(2)}</span>
-                      </div>
-                      <div>
-                        <span className="text-[10px] text-gray-500 block">ENTRY PRICE</span>
-                        <span>${ord.entryPrice}</span>
-                      </div>
-                      <div>
-                        <span className="text-[10px] text-gray-500 block">TAKE-PROFIT (TP)</span>
-                        <span className="text-emerald-400 font-bold">${ord.tp} (+$10)</span>
-                      </div>
-                      <div>
-                        <span className="text-[10px] text-gray-500 block">STOP-LOSS (SL)</span>
-                        <span className="text-rose-400 font-bold">${ord.sl} (-$2)</span>
-                      </div>
-                    </div>
-
-                    {ord.notes && (
-                      <div className="text-[11px] text-gray-400 bg-[#0a0c14] p-2 rounded-xl">
-                        Manager note: {ord.notes}
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          )}
         </div>
       )}
 
@@ -1052,10 +893,10 @@ export const UserDashboard: React.FC = () => {
       )}
 
       {/* --- MOBILE BOTTOM NAVIGATION BAR --- */}
-      <nav className="fixed bottom-0 left-0 right-0 bg-[#0d0e14]/95 backdrop-blur-md border-t border-[#1e2030] z-50 px-2 py-2 flex justify-around max-w-lg md:max-w-4xl lg:max-w-5xl mx-auto">
+      <nav className="fixed bottom-0 left-0 right-0 bg-[#0d0e14]/95 backdrop-blur-md border-t border-[#1e2030] z-50 px-3 py-2 flex justify-around max-w-lg md:max-w-4xl lg:max-w-5xl mx-auto">
         <button
           onClick={() => setActiveTab('home')}
-          className={`flex flex-col items-center gap-1 py-1 px-2 rounded-xl transition ${
+          className={`flex flex-col items-center gap-1 py-1 px-2.5 rounded-xl transition ${
             activeTab === 'home' ? 'text-blue-400 font-bold' : 'text-gray-500 hover:text-gray-300'
           }`}
         >
@@ -1064,23 +905,8 @@ export const UserDashboard: React.FC = () => {
         </button>
 
         <button
-          onClick={() => setActiveTab('orders')}
-          className={`flex flex-col items-center gap-1 py-1 px-2 rounded-xl transition relative ${
-            activeTab === 'orders' ? 'text-blue-400 font-bold' : 'text-gray-500 hover:text-gray-300'
-          }`}
-        >
-          <div className="relative">
-            <Clock className="w-5 h-5" />
-            {orderRequests.some(o => o.status === 'PENDING') && (
-              <span className="w-2 h-2 rounded-full bg-amber-400 absolute -top-0.5 -right-0.5 animate-ping" />
-            )}
-          </div>
-          <span className="text-[10px]">Orders</span>
-        </button>
-
-        <button
           onClick={() => setActiveTab('live')}
-          className={`flex flex-col items-center gap-1 py-1 px-2 rounded-xl transition relative ${
+          className={`flex flex-col items-center gap-1 py-1 px-2.5 rounded-xl transition relative ${
             activeTab === 'live' ? 'text-emerald-400 font-bold' : 'text-gray-500 hover:text-gray-300'
           }`}
         >
@@ -1090,12 +916,12 @@ export const UserDashboard: React.FC = () => {
               <span className="w-2 h-2 rounded-full bg-emerald-400 absolute -top-0.5 -right-0.5 animate-ping" />
             )}
           </div>
-          <span className="text-[10px]">Live</span>
+          <span className="text-[10px]">Live ({livePositions.length})</span>
         </button>
 
         <button
           onClick={() => setActiveTab('trades')}
-          className={`flex flex-col items-center gap-1 py-1 px-2 rounded-xl transition ${
+          className={`flex flex-col items-center gap-1 py-1 px-2.5 rounded-xl transition ${
             activeTab === 'trades' ? 'text-blue-400 font-bold' : 'text-gray-500 hover:text-gray-300'
           }`}
         >
@@ -1105,7 +931,7 @@ export const UserDashboard: React.FC = () => {
 
         <button
           onClick={() => setActiveTab('withdraw')}
-          className={`flex flex-col items-center gap-1 py-1 px-2 rounded-xl transition ${
+          className={`flex flex-col items-center gap-1 py-1 px-3 rounded-xl transition ${
             activeTab === 'withdraw' ? 'text-blue-400 font-bold' : 'text-gray-500 hover:text-gray-300'
           }`}
         >
@@ -1115,7 +941,7 @@ export const UserDashboard: React.FC = () => {
 
         <button
           onClick={() => setActiveTab('history')}
-          className={`flex flex-col items-center gap-1 py-1 px-2 rounded-xl transition ${
+          className={`flex flex-col items-center gap-1 py-1 px-3 rounded-xl transition ${
             activeTab === 'history' ? 'text-blue-400 font-bold' : 'text-gray-500 hover:text-gray-300'
           }`}
         >
@@ -1123,14 +949,6 @@ export const UserDashboard: React.FC = () => {
           <span className="text-[10px]">History</span>
         </button>
       </nav>
-
-      {/* Order Submission Modal */}
-      <OrderModal
-        isOpen={orderModalOpen}
-        onClose={() => setOrderModalOpen(false)}
-        onSuccess={fetchData}
-        availableBalance={availableBalance}
-      />
     </div>
   );
 
