@@ -981,7 +981,7 @@ export const AdminDashboard: React.FC = () => {
         </div>
       )}
 
-      {/* MODAL 5: ADD LIVE DEMO POSITION */}
+      {/* MODAL 5: OPEN LIVE POSITION */}
       <LivePositionModal
         isOpen={showAddLivePosition}
         onClose={() => setShowAddLivePosition(false)}

@@ -73,9 +73,6 @@ export const Register: React.FC = () => {
               <div className="font-extrabold text-white text-base tracking-tight flex items-center">
                 <span>Growth</span>
                 <span className="text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 to-teal-300 ml-0.5">X</span>
-                <span className="ml-2 text-[10px] font-mono font-bold uppercase tracking-wider bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 px-2 py-0.5 rounded-full">
-                  Prop Desk
-                </span>
               </div>
             </div>
 

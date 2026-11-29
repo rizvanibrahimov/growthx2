@@ -465,7 +465,7 @@ export const UserDashboard: React.FC = () => {
         </div>
       )}
 
-      {/* --- TAB: LIVE DEMO POSITIONS --- */}
+      {/* --- TAB: LIVE POSITIONS --- */}
       {activeTab === 'live' && (
         <LivePositionsView positions={livePositions} onRefresh={fetchData} />
       )}
