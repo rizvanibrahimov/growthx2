@@ -1,9 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 import API from '../services/api';
 import toast from 'react-hot-toast';
-import { Lock, Mail, ArrowRight, Check } from 'lucide-react';
+import { Lock, Mail, ArrowRight, Check, UserPlus } from 'lucide-react';
 import { GrowthXLogo } from '../components/GrowthXLogo';
 
 export const Login: React.FC = () => {
@@ -129,6 +129,16 @@ export const Login: React.FC = () => {
             <ArrowRight className="w-4 h-4" />
           </button>
         </form>
+
+        <div className="mt-5 pt-4 border-t border-[#1e2030] text-center">
+          <p className="text-xs text-gray-400">
+            Don't have an account yet?{' '}
+            <Link to="/register" className="text-emerald-400 hover:underline font-semibold inline-flex items-center gap-1">
+              <UserPlus className="w-3.5 h-3.5" />
+              Register Account
+            </Link>
+          </p>
+        </div>
       </div>
     </div>
   );

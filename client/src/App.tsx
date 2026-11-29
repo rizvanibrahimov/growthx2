@@ -4,6 +4,7 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import { Toaster } from 'react-hot-toast';
 import { Navbar } from './components/Navbar';
 import { Login } from './pages/Login';
+import { Register } from './pages/Register';
 import { UserDashboard } from './pages/UserDashboard';
 import { AdminDashboard } from './pages/AdminDashboard';
 
@@ -31,6 +32,7 @@ export const App: React.FC = () => {
         <Toaster position="top-right" toastOptions={{ style: { background: '#12131a', color: '#fff', border: '1px solid #1e2030' } }} />
         <Routes>
           <Route path="/login" element={<Login />} />
+          <Route path="/register" element={<Register />} />
           <Route
             path="/dashboard"
             element={

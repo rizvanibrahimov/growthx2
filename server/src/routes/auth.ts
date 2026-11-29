@@ -64,11 +64,12 @@ router.post('/register', async (req: Request, res: Response) => {
   try {
     const { email, password, fullName, phone } = req.body;
     if (!email || !password || !fullName) {
-      res.status(400).json({ success: false, error: 'Email, password, and full name are required' });
+      res.status(400).json({ success: false, error: 'Full name, email, and password are required' });
       return;
     }
 
-    const existing = await prisma.user.findUnique({ where: { email } });
+    const trimmedEmail = email.trim().toLowerCase();
+    const existing = await prisma.user.findUnique({ where: { email: trimmedEmail } });
     if (existing) {
       res.status(400).json({ success: false, error: 'An account with this email already exists' });
       return;
@@ -76,10 +77,30 @@ router.post('/register', async (req: Request, res: Response) => {
 
     const passwordHash = await bcrypt.hash(password, 10);
     const user = await prisma.user.create({
-      data: { email, passwordHash, fullName, phone: phone || null, status: 'ACTIVE' },
+      data: {
+        email: trimmedEmail,
+        passwordHash,
+        fullName: fullName.trim(),
+        phone: phone ? phone.trim() : null,
+        status: 'ACTIVE',
+        availableBalance: 0,
+        assignedBalance: 0,
+        lastLogin: new Date(),
+        lastActivity: new Date(),
+      },
     });
 
-    res.json({ success: true, data: { id: user.id, email: user.email, fullName: user.fullName } });
+    // Generate JWT token directly so user is logged in immediately after registration
+    const token = jwt.sign({ id: user.id, email: user.email, role: 'user' }, JWT_SECRET, { expiresIn: '24h' });
+
+    res.json({
+      success: true,
+      data: {
+        token,
+        role: 'user',
+        name: user.fullName,
+      },
+    });
   } catch (error) {
     console.error('Register error:', error);
     res.status(500).json({ success: false, error: 'Registration failed' });
