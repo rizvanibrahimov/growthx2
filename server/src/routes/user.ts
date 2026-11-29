@@ -36,10 +36,18 @@ router.get('/dashboard', async (req: Request, res: Response) => {
       ? (closedTrades.filter(t => (t.profitLoss || 0) > 0).length / closedTrades.length) * 100
       : 0;
 
+    // Withdrawable balance is strictly net trading profits earned above allocated/deposited capital
+    // e.g. If assigned capital is $50 and available is $110 -> withdrawable is $60.
+    const withdrawable = Math.max(0, user.availableBalance - (user.assignedBalance || 0));
+
     res.json({
       success: true,
       data: {
-        balance: { assigned: user.assignedBalance, available: user.availableBalance },
+        balance: {
+          assigned: user.assignedBalance,
+          available: user.availableBalance,
+          withdrawable,
+        },
         stats: {
           totalProfit,
           totalLoss,
@@ -135,6 +143,26 @@ router.post('/withdrawal', async (req: Request, res: Response) => {
 
     const user = await prisma.user.findUnique({ where: { id: userId } });
     if (!user) { res.status(404).json({ success: false, error: 'User not found' }); return; }
+
+    // Traders can only withdraw real profits made above their assigned/allocated capital
+    // e.g. If assigned $50 and total is $110, withdrawable profit is $60.
+    const withdrawableProfit = Math.max(0, user.availableBalance - (user.assignedBalance || 0));
+
+    if (amount > withdrawableProfit) {
+      if (withdrawableProfit <= 0) {
+        res.status(400).json({
+          success: false,
+          error: 'Only trading profits above your allocated company capital ($' + (user.assignedBalance || 0).toFixed(2) + ') can be withdrawn.',
+        });
+      } else {
+        res.status(400).json({
+          success: false,
+          error: `Insufficient withdrawable trading profit. Your withdrawable profit is $${withdrawableProfit.toFixed(2)}. Allocated capital cannot be withdrawn.`,
+        });
+      }
+      return;
+    }
+
     if (amount > user.availableBalance) {
       res.status(400).json({ success: false, error: 'Insufficient available balance' });
       return;

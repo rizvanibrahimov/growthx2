@@ -71,7 +71,7 @@ export const Login: React.FC = () => {
               X
             </span>
           </h1>
-          <p className="text-[11px] sm:text-xs text-gray-400 mt-1">Private Execution & Capital Growth Terminal</p>
+          <p className="text-[11px] sm:text-xs text-gray-400 mt-1">Private Execution & Capital Growth Portal</p>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">

@@ -133,6 +133,15 @@ export const UserDashboard: React.FC = () => {
       return;
     }
 
+    if (amount > withdrawableProfit) {
+      if (withdrawableProfit <= 0) {
+        toast.error(`Only net trading profits above your allocated capital ($${assignedBalance.toFixed(2)}) can be withdrawn.`);
+      } else {
+        toast.error(`Insufficient withdrawable trading profit. Your withdrawable profit is $${withdrawableProfit.toFixed(2)}.`);
+      }
+      return;
+    }
+
     if (amount > (data?.balance?.available || 0)) {
       toast.error('Insufficient available balance');
       return;
@@ -205,6 +214,8 @@ export const UserDashboard: React.FC = () => {
 
   // --- ALL HOOKS MUST BE ABOVE ANY EARLY RETURN ---
   const availableBalance = data?.balance?.available || 0;
+  const assignedBalance = data?.balance?.assigned || 0;
+  const withdrawableProfit = Math.max(0, availableBalance - assignedBalance);
   const netPnL = data?.stats?.netPnL || 0;
 
   const activeSymbols = useMemo(() => {
@@ -544,10 +555,17 @@ export const UserDashboard: React.FC = () => {
               <div>
                 <div className="flex items-center justify-between mb-1">
                   <label className="text-xs font-semibold text-gray-300">Withdrawal Amount (USDT)</label>
-                  <span className="text-[10px] text-gray-400 font-mono">
-                    Available: ${availableBalance.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                  <span className="text-[10px] text-emerald-400 font-mono font-semibold">
+                    Withdrawable Profit: ${withdrawableProfit.toLocaleString('en-US', { minimumFractionDigits: 2 })}
                   </span>
                 </div>
+
+                {assignedBalance > 0 && (
+                  <div className="text-[10px] text-gray-400 mb-1.5 flex items-center justify-between bg-[#12141c] border border-[#1e2230] px-2.5 py-1.5 rounded-xl">
+                    <span>Allocated Capital: <b className="text-gray-200 font-mono">${assignedBalance.toFixed(2)}</b> (Non-withdrawable)</span>
+                    <span>Total Balance: <b className="text-gray-200 font-mono">${availableBalance.toFixed(2)}</b></span>
+                  </div>
+                )}
                 
                 <div className="relative flex items-center bg-[#0a0b0f] border border-[#1e2030] focus-within:border-blue-500 focus-within:ring-1 focus-within:ring-blue-500/30 rounded-2xl px-3.5 py-3 transition">
                   <span className="text-gray-500 font-bold text-base mr-2 font-mono select-none">$</span>
@@ -578,24 +596,24 @@ export const UserDashboard: React.FC = () => {
                   </button>
                   <button
                     type="button"
-                    onClick={() => setWithdrawAmount((availableBalance * 0.25).toFixed(2))}
+                    onClick={() => setWithdrawAmount((withdrawableProfit * 0.25).toFixed(2))}
                     className="py-1.5 bg-[#161826] hover:bg-[#202336] active:scale-95 rounded-xl text-[11px] font-semibold text-gray-300 border border-[#202336] transition"
                   >
                     25%
                   </button>
                   <button
                     type="button"
-                    onClick={() => setWithdrawAmount((availableBalance * 0.50).toFixed(2))}
+                    onClick={() => setWithdrawAmount((withdrawableProfit * 0.50).toFixed(2))}
                     className="py-1.5 bg-[#161826] hover:bg-[#202336] active:scale-95 rounded-xl text-[11px] font-semibold text-gray-300 border border-[#202336] transition"
                   >
                     50%
                   </button>
                   <button
                     type="button"
-                    onClick={() => setWithdrawAmount(availableBalance.toFixed(2))}
-                    className="py-1.5 bg-blue-600/15 hover:bg-blue-600/25 active:scale-95 rounded-xl text-[11px] font-bold text-blue-400 border border-blue-500/30 transition"
+                    onClick={() => setWithdrawAmount(withdrawableProfit.toFixed(2))}
+                    className="py-1.5 bg-emerald-600/15 hover:bg-emerald-600/25 active:scale-95 rounded-xl text-[11px] font-bold text-emerald-400 border border-emerald-500/30 transition"
                   >
-                    Max
+                    Max Profit
                   </button>
                 </div>
               </div>

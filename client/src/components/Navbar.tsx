@@ -26,7 +26,7 @@ export const Navbar: React.FC = () => {
               </span>
             </div>
             <span className="text-[10px] text-gray-400 block mt-0.5">
-              {role === 'admin' ? 'Master Terminal' : 'Private Growth Desk'}
+              {role === 'admin' ? 'Master Terminal' : 'Private Trading Desk'}
             </span>
           </div>
         </div>

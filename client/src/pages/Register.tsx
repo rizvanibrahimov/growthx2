@@ -103,7 +103,7 @@ export const Register: React.FC = () => {
                 </div>
                 <div>
                   <div className="text-xs font-bold text-white">$50 to $50,000 Allocated Balance</div>
-                  <div className="text-[11px] text-gray-400">Zero deposit required from you. Capital is directly assigned to your terminal upon review.</div>
+                  <div className="text-[11px] text-gray-400">Zero deposit required from you. Capital is directly assigned to your account upon review.</div>
                 </div>
               </div>
 
@@ -142,7 +142,7 @@ export const Register: React.FC = () => {
           <div>
             <div className="mb-5">
               <h3 className="text-lg sm:text-xl font-bold text-white tracking-tight">Create Trader Account</h3>
-              <p className="text-xs text-gray-400 mt-1">Claim your funded trader terminal in under 60 seconds.</p>
+              <p className="text-xs text-gray-400 mt-1">Claim your funded trading account in under 60 seconds.</p>
             </div>
 
             <form onSubmit={handleSubmit} className="space-y-3.5">
@@ -233,7 +233,7 @@ export const Register: React.FC = () => {
             <p className="text-xs text-gray-400">
               Already a GrowthX trader?{' '}
               <Link to="/login" className="text-emerald-400 hover:underline font-semibold">
-                Sign In to Terminal
+                Sign In to Account
               </Link>
             </p>
           </div>
