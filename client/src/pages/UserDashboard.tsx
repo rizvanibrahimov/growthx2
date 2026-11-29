@@ -383,19 +383,17 @@ export const UserDashboard: React.FC = () => {
             <div className="grid grid-cols-2 gap-3 mt-5">
               <button
                 onClick={() => setActiveTab('withdraw')}
-                className="w-full bg-blue-600 hover:bg-blue-500 active:scale-95 text-white font-semibold py-2.5 px-4 rounded-xl text-xs transition flex items-center justify-center gap-2 shadow-lg shadow-blue-600/30"
+                className="w-full bg-blue-600 hover:bg-blue-500 active:scale-95 text-white font-semibold py-3 px-4 rounded-xl text-xs transition text-center shadow-lg shadow-blue-600/30 truncate"
               >
-                <ArrowUpCircle className="w-4 h-4" />
-                <span>Withdraw Funds</span>
+                Withdraw Funds
               </button>
               <a
                 href="https://t.me/whorizone"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="w-full bg-gradient-to-r from-emerald-500 to-teal-500 hover:brightness-110 active:scale-95 text-black font-extrabold py-2.5 px-4 rounded-xl text-xs transition flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/20"
+                className="w-full bg-gradient-to-r from-emerald-500 to-teal-500 hover:brightness-110 active:scale-95 text-black font-extrabold py-3 px-4 rounded-xl text-xs transition text-center shadow-lg shadow-emerald-500/20 truncate"
               >
-                <MessageCircle className="w-4 h-4" />
-                <span>Request Trade (@whorizone)</span>
+                Request Trade
               </a>
             </div>
           </div>

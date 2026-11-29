@@ -37,11 +37,9 @@ export const Navbar: React.FC = () => {
               href="https://t.me/whorizone"
               target="_blank"
               rel="noopener noreferrer"
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:brightness-110 active:scale-95 text-black text-xs font-bold shadow-md shadow-emerald-500/20 transition"
+              className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:brightness-110 active:scale-95 text-black text-xs font-bold shadow-md shadow-emerald-500/20 transition text-center"
             >
-              <MessageCircle className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Contact Manager</span>
-              <span className="sm:hidden">Telegram</span>
+              <span>Contact Manager</span>
             </a>
           )}
 
