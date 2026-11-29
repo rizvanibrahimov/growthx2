@@ -82,45 +82,60 @@ export const Register: React.FC = () => {
             </div>
 
             <h2 className="text-2xl sm:text-3xl font-black text-white tracking-tight leading-snug">
-              We Fund Your Trading. <br />
+              GrowthX Trading Challenge <br />
               <span className="text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 via-teal-300 to-cyan-300">
-                You Keep Up To 60% Profit.
+                $50 Funded Capital • 60% Profit Payout
               </span>
             </h2>
 
-            <p className="text-xs sm:text-sm text-gray-400 mt-3 leading-relaxed">
-              We are actively looking for disciplined crypto futures traders. No personal capital deposit required — we provide the trading capital, you trade, and we split the profits.
+            <p className="text-xs sm:text-sm text-gray-400 mt-2.5 leading-relaxed">
+              Trade our capital under strict risk rules. Fill your order ticket from your terminal, get approved by risk managers, and cash out 60% of your earnings.
             </p>
 
-            {/* Benefit Highlights */}
-            <div className="mt-6 space-y-3">
-              <div className="flex items-start gap-3 bg-[#0a0b0f]/60 border border-[#1e2230]/70 p-3 rounded-2xl">
+            {/* Trading Challenge Rules Section */}
+            <div className="mt-5 space-y-2.5">
+              <div className="flex items-start gap-3 bg-[#0a0b0f]/80 border border-[#1e2230] p-3 rounded-2xl">
                 <div className="p-2 bg-emerald-500/10 text-emerald-400 rounded-xl shrink-0">
                   <DollarSign className="w-4 h-4" />
                 </div>
                 <div>
-                  <div className="text-xs font-bold text-white">$50 to $50,000 Allocated Balance</div>
-                  <div className="text-[11px] text-gray-400">Zero deposit required from you. Capital is directly assigned to your account upon review.</div>
+                  <div className="text-xs font-bold text-white flex items-center gap-2">
+                    <span>1. $50 Starting Capital & 24h Reload</span>
+                    <span className="text-[10px] bg-emerald-500/10 text-emerald-400 px-1.5 py-0.2 rounded font-mono font-bold">$50 FREE</span>
+                  </div>
+                  <div className="text-[11px] text-gray-400 mt-0.5">
+                    Every trader receives $50 starting balance. If eliminated ($0 balance), enjoy a free 1-click reload after a 24-hour cooldown.
+                  </div>
                 </div>
               </div>
 
-              <div className="flex items-start gap-3 bg-[#0a0b0f]/60 border border-[#1e2230]/70 p-3 rounded-2xl">
+              <div className="flex items-start gap-3 bg-[#0a0b0f]/80 border border-[#1e2230] p-3 rounded-2xl">
                 <div className="p-2 bg-blue-500/10 text-blue-400 rounded-xl shrink-0">
                   <TrendingUp className="w-4 h-4" />
                 </div>
                 <div>
-                  <div className="text-xs font-bold text-white">Live Binance Futures Execution</div>
-                  <div className="text-[11px] text-gray-400">Real-time market order tracking with custom Take Profit (TP) and Stop Loss (SL) controls.</div>
+                  <div className="text-xs font-bold text-white flex items-center gap-2">
+                    <span>2. Fixed 10x Leverage & Risk Discipline</span>
+                    <span className="text-[10px] bg-blue-500/10 text-blue-400 px-1.5 py-0.2 rounded font-mono font-bold">10x FIXED</span>
+                  </div>
+                  <div className="text-[11px] text-gray-400 mt-0.5">
+                    Any crypto pair. Max 40% margin ($20 max). Mandatory $2.00 Stop-Loss (4% risk) and max $10.00 Take-Profit (20% target). 1 active trade at a time.
+                  </div>
                 </div>
               </div>
 
-              <div className="flex items-start gap-3 bg-[#0a0b0f]/60 border border-[#1e2230]/70 p-3 rounded-2xl">
+              <div className="flex items-start gap-3 bg-[#0a0b0f]/80 border border-[#1e2230] p-3 rounded-2xl">
                 <div className="p-2 bg-teal-500/10 text-teal-400 rounded-xl shrink-0">
                   <ShieldCheck className="w-4 h-4" />
                 </div>
                 <div>
-                  <div className="text-xs font-bold text-white">Daily Profit Payouts (USDT)</div>
-                  <div className="text-[11px] text-gray-400">Request your settled trading earnings directly to your TRC20, BEP20 or Binance UID wallet.</div>
+                  <div className="text-xs font-bold text-white flex items-center gap-2">
+                    <span>3. $100 Unlock & 60% Profit Payout</span>
+                    <span className="text-[10px] bg-teal-500/10 text-teal-400 px-1.5 py-0.2 rounded font-mono font-bold">60% PAYOUT</span>
+                  </div>
+                  <div className="text-[11px] text-gray-400 mt-0.5">
+                    Reach $100 total balance to unlock payouts. You keep 60% of all profits ($30.00 on first $50 profit) paid directly to your crypto wallet.
+                  </div>
                 </div>
               </div>
             </div>

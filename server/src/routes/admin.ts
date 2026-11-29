@@ -14,7 +14,7 @@ router.get('/users', async (_req: Request, res: Response) => {
         id: true, email: true, fullName: true, phone: true,
         status: true, assignedBalance: true, availableBalance: true,
         createdAt: true, lastLogin: true, lastActivity: true,
-        _count: { select: { trades: true, withdrawals: true } },
+        _count: { select: { trades: true, withdrawals: true, orderRequests: true } },
         livePositions: {
           orderBy: { createdAt: 'desc' }
         }
@@ -60,6 +60,7 @@ router.get('/users/:id', async (req: Request, res: Response) => {
         livePositions: { orderBy: { createdAt: 'desc' } },
         balanceHistory: { orderBy: { createdAt: 'desc' } },
         withdrawals: { orderBy: { requestedAt: 'desc' } },
+        orderRequests: { orderBy: { createdAt: 'desc' } },
       },
     });
     if (!user) { res.status(404).json({ success: false, error: 'User not found' }); return; }
@@ -631,6 +632,231 @@ router.patch('/live-positions/:id/close', async (req: Request, res: Response) =>
   } catch (error) {
     console.error('Close live position error:', error);
     res.status(500).json({ success: false, error: 'Failed to close position' });
+  }
+});
+
+// GET /api/admin/order-requests — List all challenge order requests
+router.get('/order-requests', async (_req: Request, res: Response) => {
+  try {
+    const orders = await prisma.orderRequest.findMany({
+      orderBy: { createdAt: 'desc' },
+      include: {
+        user: {
+          select: {
+            id: true,
+            fullName: true,
+            email: true,
+            availableBalance: true,
+            assignedBalance: true,
+            status: true,
+            eliminatedAt: true,
+          },
+        },
+      },
+    });
+    res.json({ success: true, data: orders });
+  } catch (error) {
+    res.status(500).json({ success: false, error: 'Failed to fetch order requests' });
+  }
+});
+
+// PATCH /api/admin/order-requests/:id/status — Admin action: ACTIVE, TP_HIT (+10$), SL_HIT (-2$), REJECTED
+router.patch('/order-requests/:id/status', async (req: Request, res: Response) => {
+  try {
+    const { id } = req.params;
+    const { status, notes } = req.body;
+
+    const validStatuses = ['ACTIVE', 'TP_HIT', 'SL_HIT', 'REJECTED'];
+    if (!validStatuses.includes(status)) {
+      res.status(400).json({ success: false, error: `Invalid status. Must be one of: ${validStatuses.join(', ')}` });
+      return;
+    }
+
+    const order = await prisma.orderRequest.findUnique({
+      where: { id },
+      include: { user: true },
+    });
+
+    if (!order) {
+      res.status(404).json({ success: false, error: 'Order request not found' });
+      return;
+    }
+
+    if (order.status === 'TP_HIT' || order.status === 'SL_HIT' || order.status === 'REJECTED') {
+      res.status(400).json({ success: false, error: `Order is already finalized with status: ${order.status}` });
+      return;
+    }
+
+    const adminId = (req as any).admin?.id || 'admin';
+
+    if (status === 'ACTIVE') {
+      const updated = await prisma.orderRequest.update({
+        where: { id },
+        data: {
+          status: 'ACTIVE',
+          reviewedById: adminId,
+          notes: notes || 'Order approved and activated by risk manager',
+        },
+        include: { user: true },
+      });
+      res.json({ success: true, data: updated, message: 'Order marked as ACTIVE' });
+      return;
+    }
+
+    if (status === 'REJECTED') {
+      const updated = await prisma.orderRequest.update({
+        where: { id },
+        data: {
+          status: 'REJECTED',
+          resolvedAt: new Date(),
+          reviewedById: adminId,
+          notes: notes || 'Order rejected by risk manager',
+        },
+        include: { user: true },
+      });
+      res.json({ success: true, data: updated, message: 'Order rejected' });
+      return;
+    }
+
+    if (status === 'TP_HIT') {
+      // +10$ Take Profit Rule
+      const pnl = 10.0;
+      const balanceBefore = order.user.availableBalance;
+      const balanceAfter = Number((balanceBefore + pnl).toFixed(2));
+
+      const result = await prisma.$transaction(async (tx) => {
+        // 1. Update user balance
+        await tx.user.update({
+          where: { id: order.userId },
+          data: { availableBalance: balanceAfter },
+        });
+
+        // 2. Create closed trade record for transparency
+        const trade = await tx.trade.create({
+          data: {
+            userId: order.userId,
+            asset: order.symbol,
+            direction: order.direction,
+            quantity: Number(((order.margin * order.leverage) / (order.entryPrice || 1)).toFixed(6)),
+            leverage: order.leverage,
+            margin: order.margin,
+            entryPrice: order.entryPrice || 0,
+            exitPrice: order.tp,
+            profitLoss: pnl,
+            status: 'CLOSED',
+            closedAt: new Date(),
+            notes: `Challenge Trade TP Hit (+10.00$) - ${order.symbol} ${order.direction}`,
+          },
+        });
+
+        // 3. Record balance history
+        await tx.balanceHistory.create({
+          data: {
+            userId: order.userId,
+            performedById: adminId,
+            action: 'TRADE_PROFIT',
+            amount: pnl,
+            balanceBefore,
+            balanceAfter,
+            reason: `Challenge TP Hit (+10.00$): ${order.symbol} ${order.direction}`,
+          },
+        });
+
+        // 4. Update order request
+        const updatedOrder = await tx.orderRequest.update({
+          where: { id },
+          data: {
+            status: 'TP_HIT',
+            resolvedAt: new Date(),
+            reviewedById: adminId,
+            notes: notes || 'Take-profit target hit (+10.00$)',
+          },
+          include: { user: true },
+        });
+
+        return { order: updatedOrder, trade, balanceAfter };
+      });
+
+      res.json({ success: true, data: result.order, balanceAfter: result.balanceAfter, message: 'TP Hit: User balance credited +$10.00' });
+      return;
+    }
+
+    if (status === 'SL_HIT') {
+      // -2$ Stop Loss Rule
+      const loss = 2.0;
+      const balanceBefore = order.user.availableBalance;
+      const balanceAfter = Math.max(0, Number((balanceBefore - loss).toFixed(2)));
+      const isEliminated = balanceAfter <= 0;
+
+      const result = await prisma.$transaction(async (tx) => {
+        // 1. Update user balance and eliminatedAt if balance reaches 0
+        await tx.user.update({
+          where: { id: order.userId },
+          data: {
+            availableBalance: balanceAfter,
+            eliminatedAt: isEliminated ? new Date() : order.user.eliminatedAt,
+            status: isEliminated ? 'INACTIVE' : order.user.status,
+          },
+        });
+
+        // 2. Create closed trade record
+        const trade = await tx.trade.create({
+          data: {
+            userId: order.userId,
+            asset: order.symbol,
+            direction: order.direction,
+            quantity: Number(((order.margin * order.leverage) / (order.entryPrice || 1)).toFixed(6)),
+            leverage: order.leverage,
+            margin: order.margin,
+            entryPrice: order.entryPrice || 0,
+            exitPrice: order.sl,
+            profitLoss: -loss,
+            status: 'CLOSED',
+            closedAt: new Date(),
+            notes: `Challenge Trade SL Hit (-2.00$) - ${order.symbol} ${order.direction}`,
+          },
+        });
+
+        // 3. Record balance history
+        await tx.balanceHistory.create({
+          data: {
+            userId: order.userId,
+            performedById: adminId,
+            action: 'TRADE_LOSS',
+            amount: loss,
+            balanceBefore,
+            balanceAfter,
+            reason: `Challenge SL Hit (-2.00$): ${order.symbol} ${order.direction}${isEliminated ? ' [Account Eliminated]' : ''}`,
+          },
+        });
+
+        // 4. Update order request
+        const updatedOrder = await tx.orderRequest.update({
+          where: { id },
+          data: {
+            status: 'SL_HIT',
+            resolvedAt: new Date(),
+            reviewedById: adminId,
+            notes: notes || `Stop-loss hit (-2.00$)${isEliminated ? ' - Account Eliminated' : ''}`,
+          },
+          include: { user: true },
+        });
+
+        return { order: updatedOrder, trade, balanceAfter, isEliminated };
+      });
+
+      res.json({
+        success: true,
+        data: result.order,
+        balanceAfter: result.balanceAfter,
+        isEliminated: result.isEliminated,
+        message: `SL Hit: User balance deducted -$2.00.${result.isEliminated ? ' Account eliminated, 24h cooldown initiated.' : ''}`,
+      });
+      return;
+    }
+  } catch (error) {
+    console.error('Update order request status error:', error);
+    res.status(500).json({ success: false, error: 'Failed to update order status' });
   }
 });
 

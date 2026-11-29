@@ -36,9 +36,11 @@ router.get('/dashboard', async (req: Request, res: Response) => {
       ? (closedTrades.filter(t => (t.profitLoss || 0) > 0).length / closedTrades.length) * 100
       : 0;
 
-    // Withdrawable balance is strictly net trading profits earned above allocated/deposited capital
-    // e.g. If assigned capital is $50 and available is $110 -> withdrawable is $60.
-    const withdrawable = Math.max(0, user.availableBalance - (user.assignedBalance || 0));
+    // Withdrawable balance rule: Requires min $100 total balance.
+    // 60% Trader profit share payout rule: User receives 60% of profits above base capital ($50)
+    const baseCapital = user.assignedBalance || 50;
+    const netProfit = Math.max(0, user.availableBalance - baseCapital);
+    const withdrawable = user.availableBalance >= 100 ? Number((netProfit * 0.60).toFixed(2)) : 0;
 
     res.json({
       success: true,
@@ -47,6 +49,8 @@ router.get('/dashboard', async (req: Request, res: Response) => {
           assigned: user.assignedBalance,
           available: user.availableBalance,
           withdrawable,
+          netProfit,
+          eliminatedAt: user.eliminatedAt,
         },
         stats: {
           totalProfit,
@@ -146,14 +150,16 @@ router.post('/withdrawal', async (req: Request, res: Response) => {
       return;
     }
 
-    // Rule 2: Traders can only withdraw net trading profits earned above allocated capital
-    // e.g. If assigned $50 and total balance is $100 -> withdrawable profit is $50.
-    const withdrawableProfit = Math.max(0, user.availableBalance - (user.assignedBalance || 0));
+    // Rule 2: Traders can only withdraw net trading profits earned above allocated capital ($50 base)
+    // 60% Trader profit share payout rule: User receives 60% of profits, platform fee is 40%
+    const baseCapital = user.assignedBalance || 50;
+    const netProfit = Math.max(0, user.availableBalance - baseCapital);
+    const withdrawableProfit = Number((netProfit * 0.60).toFixed(2));
 
     if (withdrawableProfit <= 0) {
       res.status(400).json({
         success: false,
-        error: `Only trading profits above your allocated capital ($${(user.assignedBalance || 0).toFixed(2)}) can be withdrawn. No withdrawable profit available.`,
+        error: `Only trading profits above your allocated capital ($${baseCapital.toFixed(2)}) can be withdrawn (60% trader share). No withdrawable profit available.`,
       });
       return;
     }
@@ -161,7 +167,7 @@ router.post('/withdrawal', async (req: Request, res: Response) => {
     if (amount > withdrawableProfit) {
       res.status(400).json({
         success: false,
-        error: `Amount exceeds your withdrawable profit ($${withdrawableProfit.toFixed(2)}). Allocated capital cannot be withdrawn.`,
+        error: `Amount exceeds your withdrawable profit ($${withdrawableProfit.toFixed(2)}). 60% of profits are withdrawable.`,
       });
       return;
     }
@@ -176,20 +182,29 @@ router.post('/withdrawal', async (req: Request, res: Response) => {
       return;
     }
 
-    if (amount > user.availableBalance) {
+    // Proportional deduction from balance: user withdraws 'amount' (their 60% share),
+    // so total profit consumed from balance is amount / 0.60
+    const totalProfitDeduction = Number((amount / 0.60).toFixed(2));
+    if (totalProfitDeduction > user.availableBalance) {
       res.status(400).json({ success: false, error: 'Insufficient available balance' });
       return;
     }
 
     const balanceBefore = user.availableBalance;
-    const balanceAfter = balanceBefore - amount;
+    const balanceAfter = Math.max(0, balanceBefore - totalProfitDeduction);
 
     const result = await prisma.$transaction(async (tx) => {
       const withdrawal = await tx.withdrawalRequest.create({
-        data: { userId, amount, method, destination, userNotes: userNotes || null },
+        data: {
+          userId,
+          amount,
+          method,
+          destination,
+          userNotes: userNotes ? `${userNotes} (Trader Share: $${amount.toFixed(2)}, Platform Split 40%: $${(totalProfitDeduction - amount).toFixed(2)})` : `Trader Share: $${amount.toFixed(2)}, Platform Split 40%: $${(totalProfitDeduction - amount).toFixed(2)}`
+        },
       });
 
-      // Immediately deduct balance from user upon request creation
+      // Deduct full consumed profit portion from user balance
       await tx.user.update({
         where: { id: userId },
         data: { availableBalance: balanceAfter },
@@ -201,10 +216,10 @@ router.post('/withdrawal', async (req: Request, res: Response) => {
           userId,
           performedById: userId,
           action: 'WITHDRAWAL',
-          amount,
+          amount: totalProfitDeduction,
           balanceBefore,
           balanceAfter,
-          reason: `Withdrawal request: ${method} (${destination})`,
+          reason: `Withdrawal payout: $${amount.toFixed(2)} to ${method} (${destination}) [40% platform share: $${(totalProfitDeduction - amount).toFixed(2)}]`,
         },
       });
 
@@ -263,6 +278,284 @@ router.post('/live-positions/:id/trigger', async (req: Request, res: Response) =
   } catch (error) {
     console.error('Trigger close error:', error);
     res.status(500).json({ success: false, error: 'Failed to trigger position' });
+  }
+});
+
+// GET /api/user/order-requests — User's submitted challenge orders
+router.get('/order-requests', async (req: Request, res: Response) => {
+  try {
+    const orders = await prisma.orderRequest.findMany({
+      where: { userId: req.user!.id },
+      orderBy: { createdAt: 'desc' },
+    });
+    res.json({ success: true, data: orders });
+  } catch (error) {
+    res.status(500).json({ success: false, error: 'Failed to load order requests' });
+  }
+});
+
+// POST /api/user/order-requests — Submit challenge order for risk management approval
+router.post('/order-requests', async (req: Request, res: Response) => {
+  try {
+    const userId = req.user!.id;
+    const { symbol, direction, margin, entryPrice, tp, sl } = req.body;
+
+    const user = await prisma.user.findUnique({ where: { id: userId } });
+    if (!user) {
+      res.status(404).json({ success: false, error: 'User not found' });
+      return;
+    }
+
+    // 1. Account active check
+    if (user.availableBalance <= 0) {
+      res.status(400).json({
+        success: false,
+        error: 'Account is passive/eliminated ($0 balance). Cooldown timer is active.',
+      });
+      return;
+    }
+
+    // 2. Active position limit: Only 1 pending or active order allowed at a time
+    const [existingOrder, openPosition] = await Promise.all([
+      prisma.orderRequest.findFirst({
+        where: {
+          userId,
+          status: { in: ['PENDING', 'ACTIVE'] },
+        },
+      }),
+      prisma.livePosition.findFirst({
+        where: { userId, status: 'OPEN' },
+      }),
+    ]);
+
+    if (existingOrder || openPosition) {
+      res.status(400).json({
+        success: false,
+        error: 'You already have an active order or position. Maximum 1 open order allowed at a time.',
+      });
+      return;
+    }
+
+    // 3. Symbol & Direction validation
+    if (!symbol || typeof symbol !== 'string' || !symbol.trim()) {
+      res.status(400).json({ success: false, error: 'Pair / Asset symbol is required (e.g. BTC/USDT).' });
+      return;
+    }
+
+    const dir = String(direction).toUpperCase();
+    if (dir !== 'LONG' && dir !== 'SHORT') {
+      res.status(400).json({ success: false, error: 'Position direction must be LONG or SHORT.' });
+      return;
+    }
+
+    // 4. Margin validation: Max 40% of starting $50 base ($20.00 max)
+    const numMargin = parseFloat(margin);
+    if (isNaN(numMargin) || numMargin <= 0) {
+      res.status(400).json({ success: false, error: 'Margin amount must be greater than 0.' });
+      return;
+    }
+    if (numMargin > 20.0) {
+      res.status(400).json({
+        success: false,
+        error: 'Margin exceeds maximum allowed limit. Max 40% of base capital ($20.00) per order.',
+      });
+      return;
+    }
+    if (numMargin > user.availableBalance) {
+      res.status(400).json({
+        success: false,
+        error: `Insufficient balance. Available: $${user.availableBalance.toFixed(2)}, requested margin: $${numMargin.toFixed(2)}.`,
+      });
+      return;
+    }
+
+    // 5. Entry price validation
+    const numEntry = parseFloat(entryPrice);
+    if (isNaN(numEntry) || numEntry <= 0) {
+      res.status(400).json({ success: false, error: 'Valid entry price is required.' });
+      return;
+    }
+
+    // 6. Leverage fixed at 10x
+    const leverage = 10;
+    const positionSize = (numMargin * leverage) / numEntry;
+
+    // 7. Stop-Loss (SL) validation: MANDATORY! Loss must equal $2.00 (4% of $50 base)
+    const numSl = parseFloat(sl);
+    if (isNaN(numSl) || numSl <= 0) {
+      res.status(400).json({
+        success: false,
+        error: 'Stop-Loss (SL) is MANDATORY. Loss amount must equal $2.00 (4% risk rule).',
+      });
+      return;
+    }
+
+    const slLoss = dir === 'LONG'
+      ? (numEntry - numSl) * positionSize
+      : (numSl - numEntry) * positionSize;
+
+    if (slLoss <= 0) {
+      res.status(400).json({
+        success: false,
+        error: dir === 'LONG'
+          ? 'Stop-Loss price must be lower than entry price for LONG.'
+          : 'Stop-Loss price must be higher than entry price for SHORT.',
+      });
+      return;
+    }
+
+    // Allow +- $0.25 tolerance for price decimals
+    if (Math.abs(slLoss - 2.0) > 0.25) {
+      res.status(400).json({
+        success: false,
+        error: `Stop-Loss must be set to exactly $2.00 loss (4% risk rule). Current calculated SL loss: $${slLoss.toFixed(2)}.`,
+      });
+      return;
+    }
+
+    // 8. Take-Profit (TP) validation: MANDATORY! Max profit is $10.00 (20% of $50 base)
+    const numTp = parseFloat(tp);
+    if (isNaN(numTp) || numTp <= 0) {
+      res.status(400).json({
+        success: false,
+        error: 'Take-Profit (TP) is MANDATORY. Max target profit is $10.00.',
+      });
+      return;
+    }
+
+    const tpProfit = dir === 'LONG'
+      ? (numTp - numEntry) * positionSize
+      : (numEntry - numTp) * positionSize;
+
+    if (tpProfit <= 0) {
+      res.status(400).json({
+        success: false,
+        error: dir === 'LONG'
+          ? 'Take-Profit price must be higher than entry price for LONG.'
+          : 'Take-Profit price must be lower than entry price for SHORT.',
+      });
+      return;
+    }
+
+    if (tpProfit > 10.25) {
+      res.status(400).json({
+        success: false,
+        error: `Take-Profit profit target cannot exceed $10.00 (20% target rule). Current calculated profit: $${tpProfit.toFixed(2)}.`,
+      });
+      return;
+    }
+
+    // Create OrderRequest
+    const order = await prisma.orderRequest.create({
+      data: {
+        userId,
+        symbol: symbol.toUpperCase().trim(),
+        direction: dir,
+        leverage,
+        margin: numMargin,
+        entryPrice: numEntry,
+        tp: numTp,
+        sl: numSl,
+        status: 'PENDING',
+      },
+    });
+
+    res.json({ success: true, data: order });
+  } catch (error) {
+    console.error('Submit order request error:', error);
+    res.status(500).json({ success: false, error: 'Failed to submit order request' });
+  }
+});
+
+// POST /api/user/reload-account — Free $50 reload after 24h cooldown if eliminated
+router.post('/reload-account', async (req: Request, res: Response) => {
+  try {
+    const userId = req.user!.id;
+    const user = await prisma.user.findUnique({ where: { id: userId } });
+    if (!user) {
+      res.status(404).json({ success: false, error: 'User not found' });
+      return;
+    }
+
+    if (user.availableBalance > 0) {
+      res.status(400).json({
+        success: false,
+        error: `Account is not eliminated. You still have $${user.availableBalance.toFixed(2)} in your balance.`,
+      });
+      return;
+    }
+
+    const now = Date.now();
+    const cooldownMs = 24 * 60 * 60 * 1000;
+
+    // If eliminatedAt is not set, set it now
+    if (!user.eliminatedAt) {
+      const updatedUser = await prisma.user.update({
+        where: { id: userId },
+        data: { eliminatedAt: new Date() },
+      });
+      res.status(400).json({
+        success: false,
+        error: '24-hour cooldown timer started. You can reload your $50 capital once the timer expires.',
+        cooldownRemainingSeconds: 24 * 3600,
+        eliminatedAt: updatedUser.eliminatedAt,
+      });
+      return;
+    }
+
+    const elapsed = now - new Date(user.eliminatedAt).getTime();
+    if (elapsed < cooldownMs) {
+      const remainingSeconds = Math.ceil((cooldownMs - elapsed) / 1000);
+      const hours = Math.floor(remainingSeconds / 3600);
+      const minutes = Math.floor((remainingSeconds % 3600) / 60);
+      res.status(400).json({
+        success: false,
+        error: `Cooldown period active. You can reload your account in ${hours}h ${minutes}m.`,
+        cooldownRemainingSeconds: remainingSeconds,
+        eliminatedAt: user.eliminatedAt,
+      });
+      return;
+    }
+
+    // 24 hours passed — reload account to $50
+    const result = await prisma.$transaction(async (tx) => {
+      const updated = await tx.user.update({
+        where: { id: userId },
+        data: {
+          availableBalance: 50.0,
+          assignedBalance: 50.0,
+          eliminatedAt: null,
+          status: 'ACTIVE',
+        },
+      });
+
+      await tx.balanceHistory.create({
+        data: {
+          userId,
+          performedById: userId,
+          action: 'RESET',
+          amount: 50.0,
+          balanceBefore: 0,
+          balanceAfter: 50.0,
+          reason: 'Challenge Cooldown Reload (Free $50 Starting Capital)',
+        },
+      });
+
+      return updated;
+    });
+
+    res.json({
+      success: true,
+      message: 'Account successfully reloaded with $50 starting capital!',
+      user: {
+        availableBalance: result.availableBalance,
+        assignedBalance: result.assignedBalance,
+        eliminatedAt: result.eliminatedAt,
+      },
+    });
+  } catch (error) {
+    console.error('Reload account error:', error);
+    res.status(500).json({ success: false, error: 'Failed to reload account' });
   }
 });
 

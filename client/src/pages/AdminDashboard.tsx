@@ -14,6 +14,7 @@ import { useBinancePrices, normalizeSymbol } from '../services/useBinancePrices'
 export const AdminDashboard: React.FC = () => {
   const [users, setUsers] = useState<any[]>([]);
   const [withdrawals, setWithdrawals] = useState<any[]>([]);
+  const [orderRequests, setOrderRequests] = useState<any[]>([]);
   const [selectedUser, setSelectedUser] = useState<any>(null);
   const [loading, setLoading] = useState(true);
 
@@ -45,12 +46,14 @@ export const AdminDashboard: React.FC = () => {
 
   const fetchData = async () => {
     try {
-      const [usersRes, withRes] = await Promise.all([
+      const [usersRes, withRes, ordersRes] = await Promise.all([
         API.get('/admin/users'),
         API.get('/admin/withdrawals'),
+        API.get('/admin/order-requests'),
       ]);
       setUsers(usersRes.data.data);
       setWithdrawals(withRes.data.data);
+      setOrderRequests(ordersRes.data.data || []);
       if (selectedUser) {
         const updated = usersRes.data.data.find((u: any) => u.id === selectedUser.id);
         if (updated) setSelectedUser(updated);
@@ -59,6 +62,18 @@ export const AdminDashboard: React.FC = () => {
       toast.error('Failed to load admin data');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleOrderStatus = async (orderId: string, status: string) => {
+    try {
+      const res = await API.patch(`/admin/order-requests/${orderId}/status`, { status });
+      if (res.data.success) {
+        toast.success(res.data.message || `Order updated: ${status}`);
+        fetchData();
+      }
+    } catch (err: any) {
+      toast.error(err.response?.data?.error || 'Failed to update order status');
     }
   };
 
@@ -357,6 +372,86 @@ export const AdminDashboard: React.FC = () => {
           </button>
         </div>
       </div>
+
+      {/* PENDING / ACTIVE CHALLENGE ORDERS MANAGEMENT */}
+      {orderRequests.some(o => o.status === 'PENDING' || o.status === 'ACTIVE') && (
+        <div className="bg-gradient-to-r from-blue-950/30 via-[#131624] to-emerald-950/20 border border-blue-500/30 rounded-2xl p-4 sm:p-5">
+          <div className="flex items-center justify-between mb-3">
+            <div className="flex items-center gap-2 text-blue-400 font-bold text-xs uppercase tracking-wider">
+              <Activity className="w-4 h-4 text-emerald-400" />
+              <span>Pending Challenge Orders ({orderRequests.filter(o => o.status === 'PENDING' || o.status === 'ACTIVE').length})</span>
+            </div>
+            <span className="text-[11px] text-gray-400 font-mono">10x Leverage • Strict Risk Control</span>
+          </div>
+
+          <div className="space-y-2.5">
+            {orderRequests.filter(o => o.status === 'PENDING' || o.status === 'ACTIVE').map((ord) => {
+              const isLong = ord.direction === 'LONG';
+              return (
+                <div key={ord.id} className="bg-[#0e1017] border border-[#202538] p-3.5 rounded-xl flex flex-col lg:flex-row lg:items-center justify-between gap-3 text-xs">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="font-bold text-white text-sm">{ord.user?.fullName}</span>
+                      <span className="text-gray-400 text-[11px]">({ord.user?.email})</span>
+                      <span className="text-emerald-400 font-mono text-[11px] font-bold">Balance: ${ord.user?.availableBalance?.toFixed(2)}</span>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2 mt-1.5 font-mono">
+                      <span className="font-bold text-white text-xs">{ord.symbol}</span>
+                      <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${isLong ? 'bg-emerald-500/15 text-emerald-400' : 'bg-rose-500/15 text-rose-400'}`}>
+                        {ord.direction} 10x
+                      </span>
+                      <span className="text-gray-300">Margin: <b className="text-white">${ord.margin.toFixed(2)}</b></span>
+                      <span className="text-gray-400">|</span>
+                      <span className="text-gray-300">Entry: <b className="text-white">${ord.entryPrice}</b></span>
+                      <span className="text-gray-400">|</span>
+                      <span className="text-emerald-400">TP: <b>${ord.tp}</b> (+10$)</span>
+                      <span className="text-gray-400">|</span>
+                      <span className="text-rose-400">SL: <b>${ord.sl}</b> (-$2)</span>
+                    </div>
+
+                    <div className="text-[10px] text-gray-500 mt-1 font-mono">
+                      Submitted: {new Date(ord.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })}
+                      {ord.status === 'ACTIVE' && <span className="ml-2 text-blue-400 font-bold">• Active in Market</span>}
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-1.5 self-end lg:self-auto">
+                    {ord.status === 'PENDING' && (
+                      <button
+                        onClick={() => handleOrderStatus(ord.id, 'ACTIVE')}
+                        className="bg-blue-600 hover:bg-blue-500 text-white font-bold px-3 py-1.5 rounded-lg flex items-center gap-1 transition text-xs shadow-md shadow-blue-600/20"
+                      >
+                        <CheckCircle className="w-3.5 h-3.5" /> Approve / Active
+                      </button>
+                    )}
+                    <button
+                      onClick={() => handleOrderStatus(ord.id, 'TP_HIT')}
+                      className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-3 py-1.5 rounded-lg flex items-center gap-1 transition text-xs shadow-md shadow-emerald-600/20"
+                    >
+                      <TrendingUp className="w-3.5 h-3.5" /> TP Hit (+10$)
+                    </button>
+                    <button
+                      onClick={() => handleOrderStatus(ord.id, 'SL_HIT')}
+                      className="bg-rose-600 hover:bg-rose-500 text-white font-bold px-3 py-1.5 rounded-lg flex items-center gap-1 transition text-xs shadow-md shadow-rose-600/20"
+                    >
+                      <AlertTriangle className="w-3.5 h-3.5" /> Stop Hit (-2$)
+                    </button>
+                    {ord.status === 'PENDING' && (
+                      <button
+                        onClick={() => handleOrderStatus(ord.id, 'REJECTED')}
+                        className="bg-gray-700 hover:bg-gray-600 text-gray-300 font-semibold px-2.5 py-1.5 rounded-lg flex items-center gap-1 transition text-xs"
+                      >
+                        <XCircle className="w-3.5 h-3.5" /> Reject
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {/* PENDING WITHDRAWALS ALERT */}
       {pendingWithdrawals.length > 0 && (

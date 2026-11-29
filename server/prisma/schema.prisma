@@ -24,9 +24,10 @@ model User {
   fullName         String
   phone            String?
   status           String              @default("ACTIVE")
-  assignedBalance  Float               @default(0)
-  availableBalance Float               @default(0)
+  assignedBalance  Float               @default(50)
+  availableBalance Float               @default(50)
   currency         String              @default("USD")
+  eliminatedAt     DateTime?
   lastLogin        DateTime?
   lastActivity     DateTime?
   createdAt        DateTime            @default(now())
@@ -35,6 +36,7 @@ model User {
   withdrawals      WithdrawalRequest[]
   balanceHistory   BalanceHistory[]
   livePositions    LivePosition[]
+  orderRequests    OrderRequest[]
 }
 
 model Trade {
@@ -114,4 +116,23 @@ model LivePosition {
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
   user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model OrderRequest {
+  id           String    @id @default(cuid())
+  userId       String
+  symbol       String
+  direction    String    // LONG | SHORT
+  leverage     Int       @default(10)
+  margin       Float     // Max $20 (40% of base $50)
+  entryPrice   Float?
+  tp           Float     // Target Profit (Max $10 profit)
+  sl           Float     // Stop Loss (Fixed $2 loss)
+  status       String    @default("PENDING") // PENDING | ACTIVE | TP_HIT | SL_HIT | REJECTED
+  resolvedAt   DateTime?
+  reviewedById String?
+  notes        String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
