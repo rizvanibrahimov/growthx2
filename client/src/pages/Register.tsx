@@ -87,7 +87,7 @@ export const Register: React.FC = () => {
             <h2 className="text-2xl sm:text-3xl font-black text-white tracking-tight leading-snug">
               We Fund Your Trading. <br />
               <span className="text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 via-teal-300 to-cyan-300">
-                You Keep Up To 80% Profit.
+                You Keep Up To 60% Profit.
               </span>
             </h2>
 
@@ -156,7 +156,7 @@ export const Register: React.FC = () => {
                   <input
                     type="text"
                     required
-                    placeholder="e.g. Satoshi99"
+                    placeholder="Enter your username"
                     value={username}
                     onChange={(e) => setUsername(e.target.value)}
                     className="w-full bg-[#0a0b0f] border border-[#1e2030] rounded-xl pl-10 pr-4 py-2.5 text-xs text-white focus:outline-none focus:border-emerald-500 transition font-mono"
