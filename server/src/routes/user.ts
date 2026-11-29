@@ -133,33 +133,46 @@ router.post('/withdrawal', async (req: Request, res: Response) => {
       }
     }
 
-    // Minimum withdrawal threshold
-    const minSetting = await prisma.systemSettings.findUnique({ where: { key: 'withdrawal_min_amount' } });
-    const minAmount = minSetting ? parseFloat(minSetting.value) : 100;
-    if (amount < minAmount) {
-      res.status(400).json({ success: false, error: `Minimum withdrawal amount is $${minAmount.toFixed(2)}` });
-      return;
-    }
-
     const user = await prisma.user.findUnique({ where: { id: userId } });
     if (!user) { res.status(404).json({ success: false, error: 'User not found' }); return; }
 
-    // Traders can only withdraw real profits made above their assigned/allocated capital
-    // e.g. If assigned $50 and total is $110, withdrawable profit is $60.
+    // Rule 1: Account total balance must reach at least $100 to unlock withdrawals
+    const minThreshold = 100;
+    if (user.availableBalance < minThreshold) {
+      res.status(400).json({
+        success: false,
+        error: `Withdrawal threshold not reached. Your total balance must be at least $${minThreshold.toFixed(2)} to unlock withdrawals (current: $${user.availableBalance.toFixed(2)}).`,
+      });
+      return;
+    }
+
+    // Rule 2: Traders can only withdraw net trading profits earned above allocated capital
+    // e.g. If assigned $50 and total balance is $100 -> withdrawable profit is $50.
     const withdrawableProfit = Math.max(0, user.availableBalance - (user.assignedBalance || 0));
 
+    if (withdrawableProfit <= 0) {
+      res.status(400).json({
+        success: false,
+        error: `Only trading profits above your allocated capital ($${(user.assignedBalance || 0).toFixed(2)}) can be withdrawn. No withdrawable profit available.`,
+      });
+      return;
+    }
+
     if (amount > withdrawableProfit) {
-      if (withdrawableProfit <= 0) {
-        res.status(400).json({
-          success: false,
-          error: 'Only trading profits above your allocated company capital ($' + (user.assignedBalance || 0).toFixed(2) + ') can be withdrawn.',
-        });
-      } else {
-        res.status(400).json({
-          success: false,
-          error: `Insufficient withdrawable trading profit. Your withdrawable profit is $${withdrawableProfit.toFixed(2)}. Allocated capital cannot be withdrawn.`,
-        });
-      }
+      res.status(400).json({
+        success: false,
+        error: `Amount exceeds your withdrawable profit ($${withdrawableProfit.toFixed(2)}). Allocated capital cannot be withdrawn.`,
+      });
+      return;
+    }
+
+    // Rule 3: Network fee check (e.g. TRC20 has $1.00 fee, user cannot withdraw <= fee)
+    const networkFee = method.includes('TRC20') ? 1.0 : 0;
+    if (amount <= networkFee) {
+      res.status(400).json({
+        success: false,
+        error: `Withdrawal amount must be greater than the network fee ($${networkFee.toFixed(2)} USDT).`,
+      });
       return;
     }
 

@@ -128,21 +128,35 @@ export const UserDashboard: React.FC = () => {
     e.preventDefault();
     const amount = parseFloat(withdrawAmount);
 
-    if (isNaN(amount) || amount < 100) {
-      toast.error('Minimum withdrawal amount is $100.00');
+    if (isNaN(amount) || amount <= 0) {
+      toast.error('Please enter a valid withdrawal amount');
+      return;
+    }
+
+    // Rule 1: Account total balance must be at least $100 to unlock withdrawals
+    if (availableBalance < 100) {
+      toast.error(`Account balance must reach at least $100.00 to unlock profit withdrawals (current: $${availableBalance.toFixed(2)})`);
+      return;
+    }
+
+    // Rule 2: Profit-only withdrawal check
+    if (withdrawableProfit <= 0) {
+      toast.error(`Only trading profits above your allocated capital ($${assignedBalance.toFixed(2)}) can be withdrawn. No profit available yet.`);
       return;
     }
 
     if (amount > withdrawableProfit) {
-      if (withdrawableProfit <= 0) {
-        toast.error(`Only net trading profits above your allocated capital ($${assignedBalance.toFixed(2)}) can be withdrawn.`);
-      } else {
-        toast.error(`Insufficient withdrawable trading profit. Your withdrawable profit is $${withdrawableProfit.toFixed(2)}.`);
-      }
+      toast.error(`Amount exceeds your withdrawable profit ($${withdrawableProfit.toFixed(2)}). Allocated capital cannot be withdrawn.`);
       return;
     }
 
-    if (amount > (data?.balance?.available || 0)) {
+    // Rule 3: Network fee check
+    if (amount <= selectedNetwork.fee) {
+      toast.error(`Withdrawal amount must be greater than the network fee ($${selectedNetwork.fee.toFixed(2)} USDT).`);
+      return;
+    }
+
+    if (amount > availableBalance) {
       toast.error('Insufficient available balance');
       return;
     }
@@ -589,13 +603,6 @@ export const UserDashboard: React.FC = () => {
                 <div className="grid grid-cols-4 gap-1.5 mt-2">
                   <button
                     type="button"
-                    onClick={() => setWithdrawAmount('100')}
-                    className="py-1.5 bg-[#161826] hover:bg-[#202336] active:scale-95 rounded-xl text-[11px] font-semibold text-gray-300 border border-[#202336] transition"
-                  >
-                    $100 Min
-                  </button>
-                  <button
-                    type="button"
                     onClick={() => setWithdrawAmount((withdrawableProfit * 0.25).toFixed(2))}
                     className="py-1.5 bg-[#161826] hover:bg-[#202336] active:scale-95 rounded-xl text-[11px] font-semibold text-gray-300 border border-[#202336] transition"
                   >
@@ -610,6 +617,13 @@ export const UserDashboard: React.FC = () => {
                   </button>
                   <button
                     type="button"
+                    onClick={() => setWithdrawAmount((withdrawableProfit * 0.75).toFixed(2))}
+                    className="py-1.5 bg-[#161826] hover:bg-[#202336] active:scale-95 rounded-xl text-[11px] font-semibold text-gray-300 border border-[#202336] transition"
+                  >
+                    75%
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => setWithdrawAmount(withdrawableProfit.toFixed(2))}
                     className="py-1.5 bg-emerald-600/15 hover:bg-emerald-600/25 active:scale-95 rounded-xl text-[11px] font-bold text-emerald-400 border border-emerald-500/30 transition"
                   >
@@ -621,8 +635,10 @@ export const UserDashboard: React.FC = () => {
               {/* 6. RECEIVE AMOUNT & TRC20 FEE CALCULATION */}
               <div className="bg-[#0a0b0f] border border-[#1e2030] p-3 rounded-2xl text-xs space-y-1.5">
                 <div className="flex justify-between text-gray-400">
-                  <span>Minimum Threshold:</span>
-                  <span className="font-semibold text-white font-mono">$100.00 USDT</span>
+                  <span>Account Unlock Threshold:</span>
+                  <span className={`font-semibold font-mono ${availableBalance >= 100 ? 'text-emerald-400' : 'text-amber-400'}`}>
+                    {availableBalance >= 100 ? 'Unlocked ($100.00 Reached)' : `$100.00 (Current: $${availableBalance.toFixed(2)})`}
+                  </span>
                 </div>
 
                 {selectedNetwork.fee > 0 && (
