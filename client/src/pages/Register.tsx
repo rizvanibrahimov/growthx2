@@ -148,7 +148,7 @@ export const Register: React.FC = () => {
               className="mt-4 w-full py-2.5 bg-[#171a29] hover:bg-[#20253b] border border-[#262c45] text-emerald-400 hover:text-emerald-300 font-bold rounded-xl text-xs flex items-center justify-center gap-2 transition active:scale-95 shadow-md shadow-emerald-500/10"
             >
               <BookOpen className="w-4 h-4" />
-              <span>Nasıl Çalışır? Kuralları Oku (Detaylı)</span>
+              <span>How It Works: Read Full Rules & Guidelines</span>
             </button>
           </div>
 
@@ -184,16 +184,16 @@ export const Register: React.FC = () => {
                     </div>
                     <div>
                       <div className="text-xs font-black text-white flex items-center gap-1.5">
-                        <span>Nasıl Çalışır & Challenge Kuralları</span>
+                        <span>How It Works & Challenge Rules</span>
                         <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
                       </div>
                       <div className="text-[10px] text-emerald-400 font-semibold mt-0.5">
-                        ⚠️ Kaydolmadan önce 4 kuralı okumak için tıklayın
+                        ⚠️ Please review the 4 challenge rules before registration
                       </div>
                     </div>
                   </div>
                   <div className="px-2.5 py-1 bg-emerald-500/20 text-emerald-300 rounded-lg text-[10px] font-extrabold uppercase shrink-0 border border-emerald-500/40">
-                    Kuralları Oku
+                    Read Rules
                   </div>
                 </div>
               </div>
@@ -310,13 +310,13 @@ export const Register: React.FC = () => {
                 </div>
                 <div>
                   <h3 className="text-base sm:text-lg font-bold text-white flex items-center gap-2">
-                    <span>Trading Challenge Kuralları</span>
+                    <span>Trading Challenge Rules</span>
                     <span className="text-[10px] font-mono bg-emerald-500/15 text-emerald-300 px-2 py-0.5 rounded-full border border-emerald-500/30">
-                      Nasıl Çalışır?
+                      How It Works
                     </span>
                   </h3>
                   <p className="text-xs text-gray-400 mt-0.5">
-                    GrowthX kuralları, işlem açma ve ödeme mekanizması
+                    GrowthX risk parameters, trade requests, and payout structure
                   </p>
                 </div>
               </div>
@@ -331,73 +331,73 @@ export const Register: React.FC = () => {
 
             {/* Modal Body */}
             <div className="my-5 space-y-3.5 text-xs text-gray-300 max-h-[60vh] overflow-y-auto pr-1">
-              {/* Kural 1 */}
+              {/* Rule 1 */}
               <div className="bg-[#090b12] border border-[#1d2238] p-4 rounded-2xl space-y-1.5">
                 <div className="flex items-center justify-between font-bold text-emerald-400 text-sm">
                   <span className="flex items-center gap-2">
-                    <DollarSign className="w-4 h-4" /> 1. Bakiye ve Hesap Yapısı
+                    <DollarSign className="w-4 h-4" /> 1. Balance & Account Structure
                   </span>
                   <span className="text-[11px] font-mono bg-emerald-500/15 px-2 py-0.5 rounded text-emerald-300">
-                    $50 Başlangıç
+                    $50 Initial Capital
                   </span>
                 </div>
                 <ul className="list-disc list-inside space-y-1 text-gray-300 text-[11px] leading-relaxed pt-1">
-                  <li>Yeni kayıt olan her kullanıcıya başlangıçta <b>$50.00</b> bakiye tanımlanır.</li>
-                  <li>Bakiye <b>$0.00</b> olduğunda hesap <b>"Pasif / Elendi"</b> durumuna geçer.</li>
-                  <li><b>24 saatlik soğuma süresi (cooldown timer)</b> başlar. 24 saat dolduğunda kullanıcı tek tıkla hesabını ücretsiz olarak yeniden <b>$50.00'a sıfırlayabilir (Reload)</b>.</li>
+                  <li>Every newly registered trader is allocated a <b>$50.00</b> starting capital balance.</li>
+                  <li>When account balance reaches <b>$0.00</b>, the account switches to <b>"Passive / Eliminated"</b> status.</li>
+                  <li>A <b>24-hour cooldown timer</b> begins. Once 24 hours expire, traders can reload their account back to <b>$50.00 for free with 1 click</b>.</li>
                 </ul>
               </div>
 
-              {/* Kural 2 */}
+              {/* Rule 2 */}
               <div className="bg-[#090b12] border border-[#1d2238] p-4 rounded-2xl space-y-1.5">
                 <div className="flex items-center justify-between font-bold text-blue-400 text-sm">
                   <span className="flex items-center gap-2">
-                    <TrendingUp className="w-4 h-4" /> 2. İşlem Talebi ve Kaldıraç Kısıtlamaları
+                    <TrendingUp className="w-4 h-4" /> 2. Trade Requests & 10x Fixed Leverage
                   </span>
                   <span className="text-[11px] font-mono bg-blue-500/15 px-2 py-0.5 rounded text-blue-300">
-                    10x Sabit
+                    10x Fixed
                   </span>
                 </div>
                 <ul className="list-disc list-inside space-y-1 text-gray-300 text-[11px] leading-relaxed pt-1">
-                  <li>Kullanıcı doğrudan borsada işlem açmaz; paneldeki <b>"İşlem Aç"</b> butonu üzerinden Telegram'dan yöneticiye (<b>@whorizone</b>) emir detaylarını iletir, yönetim onaylar.</li>
-                  <li><b>Parite:</b> Serbest giriş (BTC, ETH, SOL veya istediğiniz kripto paritesi).</li>
-                  <li><b>Pozisyon Yönü:</b> LONG veya SHORT.</li>
-                  <li><b>Kaldıraç:</b> Sabit <b>10x</b>.</li>
-                  <li><b>Marjin Sınırı:</b> Tek bir işlemde kasanın en fazla %40'ı (<b>Maksimum $20.00</b>) kullanılabilir.</li>
+                  <li>Traders do not place direct exchange orders; click <b>"Request Trade"</b> on your dashboard to message your manager (<b>@whorizone</b>) on Telegram with your pair and direction, and management executes the position.</li>
+                  <li><b>Asset Pair:</b> Any cryptocurrency of your choice (BTC, ETH, SOL, or any available pair).</li>
+                  <li><b>Position Direction:</b> LONG or SHORT.</li>
+                  <li><b>Leverage:</b> Strictly fixed at <b>10x</b>.</li>
+                  <li><b>Margin Limit:</b> Maximum 40% of capital (<b>Maximum $20.00</b>) per trade.</li>
                 </ul>
               </div>
 
-              {/* Kural 3 */}
+              {/* Rule 3 */}
               <div className="bg-[#090b12] border border-[#1d2238] p-4 rounded-2xl space-y-1.5">
                 <div className="flex items-center justify-between font-bold text-amber-400 text-sm">
                   <span className="flex items-center gap-2">
-                    <Target className="w-4 h-4" /> 3. Zorunlu Stop-Loss (SL) & Take-Profit (TP)
+                    <Target className="w-4 h-4" /> 3. Mandatory Stop-Loss (SL) & Take-Profit (TP)
                   </span>
                   <span className="text-[11px] font-mono bg-amber-500/15 px-2 py-0.5 rounded text-amber-300">
-                    Sıkı Risk Kontrolü
+                    Strict Risk Control
                   </span>
                 </div>
                 <ul className="list-disc list-inside space-y-1 text-gray-300 text-[11px] leading-relaxed pt-1">
-                  <li><b>Stop-Loss (SL) ZORUNLUDUR:</b> SL girilmeden işlem iletilemez. Zarar miktarı kasanın tam %4'ü (<b>-$2.00</b>) olacak şekilde sınırlandırılır.</li>
-                  <li><b>Take-Profit (TP) ZORUNLUDUR:</b> TP girilmeden işlem iletilemez. Hedef kâr tek işlemde kasanın en fazla %20'si (<b>+$10.00</b>) olabilir.</li>
-                  <li><b>Aktif İşlem Sınırı:</b> Bir kullanıcının aynı anda sadece <b>1 açık işlemi</b> olabilir. O işlem sonuçlanmadan yeni emir gönderilemez.</li>
+                  <li><b>Stop-Loss (SL) is MANDATORY:</b> Orders without an SL cannot be placed. Maximum risk is exactly 4% (<b>-$2.00</b>) of capital.</li>
+                  <li><b>Take-Profit (TP) is MANDATORY:</b> Maximum profit target is capped at 20% (<b>+$10.00</b>) of capital per trade.</li>
+                  <li><b>Active Position Limit:</b> A trader may only have <b>1 active position</b> at a time. No new position can be requested until the open trade is settled.</li>
                 </ul>
               </div>
 
-              {/* Kural 4 */}
+              {/* Rule 4 */}
               <div className="bg-[#090b12] border border-[#1d2238] p-4 rounded-2xl space-y-1.5">
                 <div className="flex items-center justify-between font-bold text-teal-400 text-sm">
                   <span className="flex items-center gap-2">
-                    <Award className="w-4 h-4" /> 4. Kâr Çekim ve Ödeme Mantığı (%60 Trader Payout)
+                    <Award className="w-4 h-4" /> 4. Payout Logic & 60% Trader Profit Share
                   </span>
                   <span className="text-[11px] font-mono bg-teal-500/15 px-2 py-0.5 rounded text-teal-300">
-                    Min $100 Eşik
+                    Min $100 Threshold
                   </span>
                 </div>
                 <ul className="list-disc list-inside space-y-1 text-gray-300 text-[11px] leading-relaxed pt-1">
-                  <li><b>Minimum Çekim Eşiği:</b> Toplam <b>$100.00</b> bakiye. Kullanıcı kasasını $100'a ulaştırmadan "Para Çek" butonu aktif olamaz (disabled).</li>
-                  <li><b>Kâr Paylaşımı:</b> $100'a ulaşan kullanıcı çekim istediğinde, üretilen $50 kârın <b>%60'ı ($30.00)</b> doğrudan kullanıcının cüzdanına çekilebilir, %40'ı platform komisyonu olarak kesilir.</li>
-                  <li>Ödemeler doğrudan <b>USDT (TRC20, BEP20)</b> veya <b>Binance Pay UID</b> olarak yapılır.</li>
+                  <li><b>Minimum Payout Threshold:</b> Total account balance must reach at least <b>$100.00</b> before the withdrawal button unlocks.</li>
+                  <li><b>Profit Split:</b> Upon reaching $100, <b>60% ($30.00)</b> of the $50 profit is withdrawable directly to your wallet. 40% is retained as the platform fee.</li>
+                  <li>Payouts are processed directly via <b>USDT (TRC20, BEP20)</b> or <b>Binance Pay UID</b>.</li>
                 </ul>
               </div>
             </div>
@@ -408,7 +408,7 @@ export const Register: React.FC = () => {
               onClick={() => setShowRulesModal(false)}
               className="w-full py-3.5 bg-gradient-to-r from-emerald-500 via-teal-500 to-emerald-400 text-black font-extrabold text-xs uppercase tracking-wider rounded-2xl shadow-lg shadow-emerald-500/25 hover:brightness-110 active:scale-95 transition"
             >
-              Kuralları Okudum ve Anladım
+              I Have Read & Understand the Rules
             </button>
           </div>
         </div>

@@ -483,7 +483,7 @@ export const UserDashboard: React.FC = () => {
                 rel="noopener noreferrer"
                 className="w-full bg-gradient-to-r from-emerald-500 to-teal-500 hover:brightness-110 active:scale-95 text-black font-extrabold py-3 px-4 rounded-xl text-xs transition text-center shadow-lg shadow-emerald-500/20 truncate flex items-center justify-center gap-1.5"
               >
-                <span>İşlem Aç (@whorizone)</span>
+                <span>Request Trade (@whorizone)</span>
               </a>
             </div>
           </div>
