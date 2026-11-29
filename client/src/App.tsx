@@ -25,14 +25,23 @@ const ProtectedRoute: React.FC<{ children: React.ReactNode; requiredRole?: 'admi
   );
 };
 
+const PublicHomeRoute: React.FC = () => {
+  const { token, role } = useAuth();
+  if (token) {
+    return <Navigate to={role === 'admin' ? '/admin' : '/dashboard'} replace />;
+  }
+  return <Register />;
+};
+
 export const App: React.FC = () => {
   return (
     <AuthProvider>
       <BrowserRouter>
         <Toaster position="top-right" toastOptions={{ style: { background: '#12131a', color: '#fff', border: '1px solid #1e2030' } }} />
         <Routes>
+          <Route path="/" element={<PublicHomeRoute />} />
+          <Route path="/register" element={<PublicHomeRoute />} />
           <Route path="/login" element={<Login />} />
-          <Route path="/register" element={<Register />} />
           <Route
             path="/dashboard"
             element={
@@ -49,7 +58,7 @@ export const App: React.FC = () => {
               </ProtectedRoute>
             }
           />
-          <Route path="*" element={<Navigate to="/login" replace />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </BrowserRouter>
     </AuthProvider>
