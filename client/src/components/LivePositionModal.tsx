@@ -29,6 +29,8 @@ export const LivePositionModal: React.FC<LivePositionModalProps> = ({
   const [margin, setMargin] = useState('100');
   const [tp, setTp] = useState('');
   const [sl, setSl] = useState('');
+  const [tpDollar, setTpDollar] = useState('');
+  const [slDollar, setSlDollar] = useState('');
   const notes = '';
   const [submitting, setSubmitting] = useState(false);
   const [fetchingPrice, setFetchingPrice] = useState(false);
@@ -42,19 +44,15 @@ export const LivePositionModal: React.FC<LivePositionModalProps> = ({
     setSymbol(s);
   };
 
-  const handleFetchCurrentPrice = async () => {
-    setFetchingPrice(true);
-    try {
-      const p = await fetchPriceOnce(activeSymbol);
-      if (p) {
-        setEntryPrice(p.toString());
-        toast.success(`${activeSymbol} live price loaded: $${p}`);
-      } else {
-        toast.error('Unable to fetch price, please enter manually');
-      }
-    } finally {
-      setFetchingPrice(false);
-    }
+  // Helper to format calculated price nicely according to asset value
+  const formatCalcPrice = (price: number, basePrice: number): string => {
+    if (!price || price <= 0 || !isFinite(price)) return '';
+    let decimals = 2;
+    if (basePrice < 0.001) decimals = 8;
+    else if (basePrice < 1) decimals = 6;
+    else if (basePrice < 100) decimals = 4;
+    else decimals = 2;
+    return parseFloat(price.toFixed(decimals)).toString();
   };
 
   // Calculations for preview
@@ -67,6 +65,105 @@ export const LivePositionModal: React.FC<LivePositionModalProps> = ({
       ? ep * (1 - 0.95 / l)
       : ep * (1 + 0.95 / l)
     : 0;
+
+  // Binance-style dual recalculators:
+  const updateTpFromDollar = (dStr: string, currentEp = ep, currentM = m, currentL = l, currentSide = side) => {
+    setTpDollar(dStr);
+    const dVal = parseFloat(dStr);
+    if (!isNaN(dVal) && dVal > 0 && currentEp > 0 && currentM > 0 && currentL > 0) {
+      const calcPrice = currentSide === 'LONG'
+        ? currentEp * (1 + dVal / (currentM * currentL))
+        : currentEp * (1 - dVal / (currentM * currentL));
+      if (calcPrice > 0) {
+        setTp(formatCalcPrice(calcPrice, currentEp));
+      }
+    } else if (!dStr.trim()) {
+      setTp('');
+    }
+  };
+
+  const updateTpFromPrice = (pStr: string, currentEp = ep, currentM = m, currentL = l, currentSide = side) => {
+    setTp(pStr);
+    const pVal = parseFloat(pStr);
+    if (!isNaN(pVal) && pVal > 0 && currentEp > 0 && currentM > 0 && currentL > 0) {
+      const pnl = currentSide === 'LONG'
+        ? currentM * currentL * ((pVal / currentEp) - 1)
+        : currentM * currentL * (1 - (pVal / currentEp));
+      setTpDollar(pnl > 0 ? parseFloat(pnl.toFixed(2)).toString() : '');
+    } else if (!pStr.trim()) {
+      setTpDollar('');
+    }
+  };
+
+  const updateSlFromDollar = (dStr: string, currentEp = ep, currentM = m, currentL = l, currentSide = side) => {
+    setSlDollar(dStr);
+    const dVal = Math.abs(parseFloat(dStr));
+    if (!isNaN(dVal) && dVal > 0 && currentEp > 0 && currentM > 0 && currentL > 0) {
+      const calcPrice = currentSide === 'LONG'
+        ? currentEp * (1 - dVal / (currentM * currentL))
+        : currentEp * (1 + dVal / (currentM * currentL));
+      if (calcPrice > 0) {
+        setSl(formatCalcPrice(calcPrice, currentEp));
+      }
+    } else if (!dStr.trim()) {
+      setSl('');
+    }
+  };
+
+  const updateSlFromPrice = (pStr: string, currentEp = ep, currentM = m, currentL = l, currentSide = side) => {
+    setSl(pStr);
+    const pVal = parseFloat(pStr);
+    if (!isNaN(pVal) && pVal > 0 && currentEp > 0 && currentM > 0 && currentL > 0) {
+      const pnl = currentSide === 'LONG'
+        ? currentM * currentL * ((pVal / currentEp) - 1)
+        : currentM * currentL * (1 - (pVal / currentEp));
+      setSlDollar(pnl < 0 ? parseFloat(Math.abs(pnl).toFixed(2)).toString() : '');
+    } else if (!pStr.trim()) {
+      setSlDollar('');
+    }
+  };
+
+  const handleSideChange = (newSide: 'LONG' | 'SHORT') => {
+    setSide(newSide);
+    if (tpDollar) updateTpFromDollar(tpDollar, ep, m, l, newSide);
+    if (slDollar) updateSlFromDollar(slDollar, ep, m, l, newSide);
+  };
+
+  const handleEntryPriceChange = (newEpStr: string) => {
+    setEntryPrice(newEpStr);
+    const newEp = parseFloat(newEpStr) || 0;
+    if (tpDollar) updateTpFromDollar(tpDollar, newEp, m, l, side);
+    if (slDollar) updateSlFromDollar(slDollar, newEp, m, l, side);
+  };
+
+  const handleMarginChange = (newMStr: string) => {
+    setMargin(newMStr);
+    const newM = parseFloat(newMStr) || 0;
+    if (tpDollar) updateTpFromDollar(tpDollar, ep, newM, l, side);
+    if (slDollar) updateSlFromDollar(slDollar, ep, newM, l, side);
+  };
+
+  const handleLeverageChange = (newLStr: string) => {
+    setLeverage(newLStr);
+    const newL = Math.max(1, Math.min(125, parseInt(newLStr) || 1));
+    if (tpDollar) updateTpFromDollar(tpDollar, ep, m, newL, side);
+    if (slDollar) updateSlFromDollar(slDollar, ep, m, newL, side);
+  };
+
+  const handleFetchCurrentPrice = async () => {
+    setFetchingPrice(true);
+    try {
+      const p = await fetchPriceOnce(activeSymbol);
+      if (p) {
+        handleEntryPriceChange(p.toString());
+        toast.success(`${activeSymbol} live price loaded: $${p}`);
+      } else {
+        toast.error('Unable to fetch price, please enter manually');
+      }
+    } finally {
+      setFetchingPrice(false);
+    }
+  };
 
   const tpVal = parseFloat(tp) || 0;
   const slVal = parseFloat(sl) || 0;
@@ -154,7 +251,7 @@ export const LivePositionModal: React.FC<LivePositionModalProps> = ({
             <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
-                onClick={() => setSide('LONG')}
+                onClick={() => handleSideChange('LONG')}
                 className={`py-2.5 rounded-xl font-bold flex items-center justify-center gap-2 transition ${
                   side === 'LONG'
                     ? 'bg-emerald-500 text-black shadow-lg shadow-emerald-500/30'
@@ -166,7 +263,7 @@ export const LivePositionModal: React.FC<LivePositionModalProps> = ({
               </button>
               <button
                 type="button"
-                onClick={() => setSide('SHORT')}
+                onClick={() => handleSideChange('SHORT')}
                 className={`py-2.5 rounded-xl font-bold flex items-center justify-center gap-2 transition ${
                   side === 'SHORT'
                     ? 'bg-rose-500 text-white shadow-lg shadow-rose-500/30'
@@ -243,7 +340,7 @@ export const LivePositionModal: React.FC<LivePositionModalProps> = ({
               type="number"
               step="any"
               value={entryPrice}
-              onChange={(e) => setEntryPrice(e.target.value)}
+              onChange={(e) => handleEntryPriceChange(e.target.value)}
               placeholder="0.00"
               required
               className="w-full bg-[#181a24] border border-[#252a3b] rounded-xl px-3.5 py-2.5 text-white font-mono focus:outline-none focus:border-emerald-500"
@@ -262,7 +359,7 @@ export const LivePositionModal: React.FC<LivePositionModalProps> = ({
                 min="1"
                 max="125"
                 value={leverage}
-                onChange={(e) => setLeverage(e.target.value)}
+                onChange={(e) => handleLeverageChange(e.target.value)}
                 placeholder="20"
                 className="w-full bg-[#181a24] border border-[#252a3b] rounded-xl px-3.5 py-2 text-white font-mono focus:outline-none focus:border-emerald-500"
               />
@@ -271,7 +368,7 @@ export const LivePositionModal: React.FC<LivePositionModalProps> = ({
                   <button
                     key={p}
                     type="button"
-                    onClick={() => setLeverage(p.toString())}
+                    onClick={() => handleLeverageChange(p.toString())}
                     className={`text-[9px] font-bold px-1.5 py-0.5 rounded border transition ${
                       parseInt(leverage) === p
                         ? 'bg-amber-400/20 text-amber-400 border-amber-400/50'
@@ -291,7 +388,7 @@ export const LivePositionModal: React.FC<LivePositionModalProps> = ({
                   type="number"
                   step="any"
                   value={margin}
-                  onChange={(e) => setMargin(e.target.value)}
+                  onChange={(e) => handleMarginChange(e.target.value)}
                   placeholder="100"
                   required
                   className="w-full bg-[#181a24] border border-[#252a3b] rounded-xl pl-3.5 pr-8 py-2 text-white font-mono focus:outline-none focus:border-emerald-500"
@@ -301,38 +398,128 @@ export const LivePositionModal: React.FC<LivePositionModalProps> = ({
             </div>
           </div>
 
-          {/* TP & SL */}
-          <div className="grid grid-cols-2 gap-3 pt-1">
-            <div>
-              <label className="block text-xs font-semibold text-emerald-400 mb-1">Take Profit (TP)</label>
-              <input
-                type="number"
-                step="any"
-                value={tp}
-                onChange={(e) => setTp(e.target.value)}
-                placeholder="e.g. 95000"
-                className="w-full bg-[#181a24] border border-[#252a3b] rounded-xl px-3 py-2 text-white font-mono text-xs focus:outline-none focus:border-emerald-500"
-              />
-              {tpPnl !== null && (
-                <div className="text-[10px] font-mono text-emerald-400 mt-1">
-                  +{tpPnl > 0 ? tpPnl.toFixed(2) : 0}$ ({m > 0 ? ((tpPnl / m) * 100).toFixed(1) : 0}%)
+          {/* TP & SL (BINANCE-STYLE DUAL PRICE & DOLLAR CALCULATOR) */}
+          <div className="space-y-3 pt-1">
+            {/* Take Profit (TP) */}
+            <div className="bg-[#141724] border border-emerald-500/30 rounded-xl p-3">
+              <div className="flex items-center justify-between mb-2">
+                <label className="text-xs font-bold text-emerald-400 flex items-center gap-1.5">
+                  <TrendingUp className="w-3.5 h-3.5" />
+                  Take Profit (TP)
+                </label>
+                <div className="flex items-center gap-1">
+                  <span className="text-[10px] text-gray-400">Quick PnL:</span>
+                  {[5, 10, 20].map((amt) => (
+                    <button
+                      key={amt}
+                      type="button"
+                      onClick={() => updateTpFromDollar(amt.toString())}
+                      className={`text-[10px] font-bold px-1.5 py-0.5 rounded transition ${
+                        tpDollar === amt.toString()
+                          ? 'bg-emerald-500 text-black font-black'
+                          : 'bg-[#1e2336] text-emerald-300 hover:bg-emerald-500/20 border border-emerald-500/30'
+                      }`}
+                    >
+                      +${amt}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="text-[10px] text-gray-400 block mb-1">Target Profit ($)</label>
+                  <div className="relative">
+                    <input
+                      type="number"
+                      step="any"
+                      value={tpDollar}
+                      onChange={(e) => updateTpFromDollar(e.target.value)}
+                      placeholder="e.g. 10.00"
+                      className="w-full bg-[#181a24] border border-[#252a3b] focus:border-emerald-500 rounded-lg px-2.5 py-1.5 text-xs text-white font-mono focus:outline-none"
+                    />
+                    <span className="absolute right-2 top-1.5 text-[10px] font-bold text-emerald-400">USD</span>
+                  </div>
+                </div>
+                <div>
+                  <label className="text-[10px] text-gray-400 block mb-1">TP Price ($)</label>
+                  <div className="relative">
+                    <input
+                      type="number"
+                      step="any"
+                      value={tp}
+                      onChange={(e) => updateTpFromPrice(e.target.value)}
+                      placeholder="e.g. 98500"
+                      className="w-full bg-[#181a24] border border-[#252a3b] focus:border-emerald-500 rounded-lg px-2.5 py-1.5 text-xs text-white font-mono focus:outline-none"
+                    />
+                  </div>
+                </div>
+              </div>
+              {tpVal > 0 && tpPnl !== null && (
+                <div className="text-[10px] font-mono text-emerald-400 mt-1.5 flex items-center justify-between">
+                  <span>Est. Return: <b>+${tpPnl.toFixed(2)}</b> ({m > 0 ? ((tpPnl / m) * 100).toFixed(1) : 0}% ROE)</span>
+                  <span className="text-gray-500">{side === 'LONG' ? '> Entry' : '< Entry'}</span>
                 </div>
               )}
             </div>
 
-            <div>
-              <label className="block text-xs font-semibold text-rose-400 mb-1">Stop Loss (SL)</label>
-              <input
-                type="number"
-                step="any"
-                value={sl}
-                onChange={(e) => setSl(e.target.value)}
-                placeholder="e.g. 88000"
-                className="w-full bg-[#181a24] border border-[#252a3b] rounded-xl px-3 py-2 text-white font-mono text-xs focus:outline-none focus:border-rose-500"
-              />
-              {slPnl !== null && (
-                <div className="text-[10px] font-mono text-rose-400 mt-1">
-                  {slPnl.toFixed(2)}$ ({m > 0 ? ((slPnl / m) * 100).toFixed(1) : 0}%)
+            {/* Stop Loss (SL) */}
+            <div className="bg-[#141724] border border-rose-500/30 rounded-xl p-3">
+              <div className="flex items-center justify-between mb-2">
+                <label className="text-xs font-bold text-rose-400 flex items-center gap-1.5">
+                  <TrendingDown className="w-3.5 h-3.5" />
+                  Stop Loss (SL)
+                </label>
+                <div className="flex items-center gap-1">
+                  <span className="text-[10px] text-gray-400">Quick Loss:</span>
+                  {[1, 2, 5].map((amt) => (
+                    <button
+                      key={amt}
+                      type="button"
+                      onClick={() => updateSlFromDollar(amt.toString())}
+                      className={`text-[10px] font-bold px-1.5 py-0.5 rounded transition ${
+                        slDollar === amt.toString()
+                          ? 'bg-rose-500 text-white font-black'
+                          : 'bg-[#1e2336] text-rose-300 hover:bg-rose-500/20 border border-rose-500/30'
+                      }`}
+                    >
+                      -${amt}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="text-[10px] text-gray-400 block mb-1">Target Loss ($)</label>
+                  <div className="relative">
+                    <input
+                      type="number"
+                      step="any"
+                      value={slDollar}
+                      onChange={(e) => updateSlFromDollar(e.target.value)}
+                      placeholder="e.g. 2.00"
+                      className="w-full bg-[#181a24] border border-[#252a3b] focus:border-rose-500 rounded-lg px-2.5 py-1.5 text-xs text-white font-mono focus:outline-none"
+                    />
+                    <span className="absolute right-2 top-1.5 text-[10px] font-bold text-rose-400">USD</span>
+                  </div>
+                </div>
+                <div>
+                  <label className="text-[10px] text-gray-400 block mb-1">SL Price ($)</label>
+                  <div className="relative">
+                    <input
+                      type="number"
+                      step="any"
+                      value={sl}
+                      onChange={(e) => updateSlFromPrice(e.target.value)}
+                      placeholder="e.g. 92000"
+                      className="w-full bg-[#181a24] border border-[#252a3b] focus:border-rose-500 rounded-lg px-2.5 py-1.5 text-xs text-white font-mono focus:outline-none"
+                    />
+                  </div>
+                </div>
+              </div>
+              {slVal > 0 && slPnl !== null && (
+                <div className="text-[10px] font-mono text-rose-400 mt-1.5 flex items-center justify-between">
+                  <span>Est. Loss: <b>${slPnl.toFixed(2)}</b> ({m > 0 ? ((slPnl / m) * 100).toFixed(1) : 0}% ROE)</span>
+                  <span className="text-gray-500">{side === 'LONG' ? '< Entry' : '> Entry'}</span>
                 </div>
               )}
             </div>
