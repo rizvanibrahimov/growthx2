@@ -1124,4 +1124,71 @@ router.post('/order-requests/:id/execute-reverse', async (req: Request, res: Res
   }
 });
 
+// GET /api/admin/telegram-settings — Retrieve Telegram alert settings
+router.get('/telegram-settings', async (req: Request, res: Response) => {
+  try {
+    const [tokenSetting, chatSetting] = await Promise.all([
+      prisma.systemSettings.findUnique({ where: { key: 'telegram_bot_token' } }),
+      prisma.systemSettings.findUnique({ where: { key: 'telegram_chat_id' } }),
+    ]);
+
+    const token = tokenSetting?.value || process.env.TELEGRAM_BOT_TOKEN || '';
+    const maskedToken = token.length > 8 ? `${token.substring(0, 4)}...${token.substring(token.length - 4)}` : token;
+
+    res.json({
+      success: true,
+      data: {
+        botToken: token,
+        botTokenMasked: maskedToken,
+        chatId: chatSetting?.value || process.env.TELEGRAM_CHAT_ID || '',
+        isEnabled: Boolean(token && (chatSetting?.value || process.env.TELEGRAM_CHAT_ID)),
+      },
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, error: 'Failed to load Telegram settings' });
+  }
+});
+
+// POST /api/admin/telegram-settings — Save Telegram bot token and chat ID
+router.post('/telegram-settings', async (req: Request, res: Response) => {
+  try {
+    const { botToken, chatId } = req.body;
+
+    await Promise.all([
+      prisma.systemSettings.upsert({
+        where: { key: 'telegram_bot_token' },
+        update: { value: String(botToken || '').trim() },
+        create: { key: 'telegram_bot_token', value: String(botToken || '').trim(), description: 'Telegram Bot API Token' },
+      }),
+      prisma.systemSettings.upsert({
+        where: { key: 'telegram_chat_id' },
+        update: { value: String(chatId || '').trim() },
+        create: { key: 'telegram_chat_id', value: String(chatId || '').trim(), description: 'Telegram Admin Chat ID' },
+      }),
+    ]);
+
+    res.json({ success: true, message: 'Telegram settings saved successfully!' });
+  } catch (error) {
+    res.status(500).json({ success: false, error: 'Failed to save Telegram settings' });
+  }
+});
+
+// POST /api/admin/telegram-test — Test Telegram alert
+router.post('/telegram-test', async (req: Request, res: Response) => {
+  try {
+    const { TelegramService } = require('../services/telegramService');
+    const success = await TelegramService.sendMessage(
+      '🔔 <b>GrowthX Telegram Bildiriş Sistemi Uğurla Qoşuldu!</b>\n\nArtıq hər yeni ticarət əməliyyatı və çıxarış tələbi bu çatda dərhal görünəcək.'
+    );
+
+    if (success) {
+      res.json({ success: true, message: 'Test message sent successfully to Telegram!' });
+    } else {
+      res.status(400).json({ success: false, error: 'Failed to send message. Please check your Bot Token and Chat ID.' });
+    }
+  } catch (error: any) {
+    res.status(500).json({ success: false, error: error.message || 'Telegram test failed' });
+  }
+});
+
 export default router;

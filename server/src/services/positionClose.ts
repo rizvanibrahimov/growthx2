@@ -1,11 +1,9 @@
 import prisma from '../prisma';
+import { TelegramService } from './telegramService';
 
 /**
- * Close a live position on GrowthX and request the bridge to close it on Binance.
- * 
- * IMPORTANT: This function does NOT calculate PnL or update the user's balance.
- * The bridge daemon handles Binance close → fetches real PnL from Binance → updates balance.
- * This prevents fake/incorrect PnL values and ensures 1:1 accuracy with Binance.
+ * Close a live position on GrowthX, settle PnL to user balance,
+ * create transparent trade ledger entries, and send Telegram notification to owner.
  */
 export async function closeLivePosition(id: string, closePrice?: number | null, closeReason?: string) {
   return await prisma.$transaction(async (tx) => {
@@ -15,8 +13,29 @@ export async function closeLivePosition(id: string, closePrice?: number | null, 
     }
 
     const cp = closePrice && closePrice > 0 ? closePrice : position.entryPrice;
+    const ep = position.entryPrice;
+    const m = position.margin;
+    const l = position.leverage;
+    const szU = m * l;
+    const szC = ep > 0 ? szU / ep : 0;
 
-    // 1. Mark LivePosition as CLOSED (user sees it disappear from active positions)
+    let pnl = 0;
+    let pnlPercent = 0;
+    if (cp > 0 && ep > 0) {
+      if (position.side === 'LONG') {
+        pnl = (cp - ep) * szC;
+        pnlPercent = ((cp / ep) - 1) * l * 100;
+      } else {
+        pnl = (ep - cp) * szC;
+        pnlPercent = (1 - (cp / ep)) * l * 100;
+      }
+    }
+
+    pnl = Number(pnl.toFixed(2));
+    const isProfit = pnl >= 0;
+    const absAmount = Math.abs(pnl);
+
+    // 1. Mark LivePosition as CLOSED
     const updatedPos = await tx.livePosition.update({
       where: { id },
       data: {
@@ -29,21 +48,85 @@ export async function closeLivePosition(id: string, closePrice?: number | null, 
       },
     });
 
-    // 2. Request bridge to close the reverse position on Binance
-    // The bridge will: close on Binance → fetch real PnL → update user balance → create trade record
-    await tx.orderRequest.updateMany({
-      where: {
-        userId: position.userId,
-        symbol: position.symbol,
-        status: 'ACTIVE',
-      },
-      data: {
-        status: 'CLOSED',
-        binanceStatus: 'CLOSE_REQUESTED',
-        resolvedAt: new Date(),
-      },
-    });
+    // 2. Fetch user to update balance
+    const user = await tx.user.findUnique({ where: { id: position.userId } });
+    if (user) {
+      const balanceBefore = user.availableBalance;
+      const balanceAfter = Math.max(0, Number((balanceBefore + pnl).toFixed(2)));
+      const isEliminated = balanceAfter <= 0;
 
-    return { position: updatedPos, pnl: 0 };
+      // 3. Update user balance
+      await tx.user.update({
+        where: { id: user.id },
+        data: {
+          availableBalance: balanceAfter,
+          eliminatedAt: isEliminated ? new Date() : user.eliminatedAt,
+          status: isEliminated ? 'INACTIVE' : user.status,
+        },
+      });
+
+      // 4. Record balance ledger entry
+      await tx.balanceHistory.create({
+        data: {
+          userId: user.id,
+          performedById: position.createdById || user.id,
+          action: isProfit ? 'TRADE_PROFIT' : 'TRADE_LOSS',
+          amount: absAmount,
+          balanceBefore,
+          balanceAfter,
+          reason: `${position.symbol} ${position.side} ${position.leverage}x ${closeReason || 'Closed'} (${pnl >= 0 ? '+' : ''}$${pnl.toFixed(2)})${isEliminated ? ' [Eliminated]' : ''}`,
+        },
+      });
+
+      const tradeLabel = closeReason || (isProfit ? 'Take Profit' : 'Market Close');
+
+      // 5. Create closed trade record for user history
+      await tx.trade.create({
+        data: {
+          userId: user.id,
+          createdById: position.createdById || null,
+          asset: position.symbol,
+          direction: position.side === 'LONG' ? 'BUY' : 'SELL',
+          leverage: position.leverage,
+          margin: position.margin,
+          entryPrice: position.entryPrice,
+          exitPrice: cp,
+          quantity: szC,
+          profitLoss: pnl,
+          profitLossPercent: pnlPercent,
+          status: 'CLOSED',
+          notes: tradeLabel,
+          openedAt: position.createdAt,
+          closedAt: new Date(),
+        },
+      });
+
+      // 6. Close associated order requests
+      await tx.orderRequest.updateMany({
+        where: {
+          userId: position.userId,
+          symbol: position.symbol,
+          status: 'ACTIVE',
+        },
+        data: {
+          status: isProfit ? 'TP_HIT' : 'SL_HIT',
+          binanceStatus: 'CLOSED',
+          resolvedAt: new Date(),
+          notes: `Closed (${pnl >= 0 ? '+' : ''}$${pnl.toFixed(2)})`,
+        },
+      });
+
+      // 7. Send Telegram Alert to owner
+      TelegramService.notifyClosedPosition({
+        user,
+        symbol: position.symbol,
+        direction: position.side,
+        pnl,
+        exitPrice: cp,
+        reason: closeReason,
+      }).catch(() => {});
+    }
+
+    return { position: updatedPos, pnl };
   });
 }

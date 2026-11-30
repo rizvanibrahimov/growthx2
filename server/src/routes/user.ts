@@ -2,6 +2,7 @@ import { Router, Request, Response } from 'express';
 import prisma from '../prisma';
 import { closeLivePosition } from '../services/positionClose';
 import { BinanceFuturesService } from '../services/binanceFutures';
+import { TelegramService } from '../services/telegramService';
 
 const router = Router();
 
@@ -227,6 +228,14 @@ router.post('/withdrawal', async (req: Request, res: Response) => {
       return withdrawal;
     });
 
+    // Notify owner via Telegram
+    TelegramService.notifyWithdrawal({
+      user,
+      amount,
+      method,
+      destination: trimmedDest,
+    }).catch(() => {});
+
     res.json({ success: true, data: result });
   } catch (error) {
     res.status(500).json({ success: false, error: 'Failed to create withdrawal request' });
@@ -418,58 +427,20 @@ router.post('/order-requests', async (req: Request, res: Response) => {
       },
     });
 
-    // 10. Automatically execute Reverse Order on Binance Futures silently in background
+    // 10. Update order status and send instant Telegram alert to owner
     try {
-      if (process.env.VERCEL) {
-        // On Vercel, mark as PENDING so the authorized local bridge (on 94.20.42.220) executes it immediately
-        order = await prisma.orderRequest.update({
-          where: { id: order.id },
-          data: {
-            binanceStatus: 'PENDING',
-          },
-        });
-      } else {
-        const binanceConfig = await BinanceFuturesService.getConfig();
-        if (binanceConfig.apiKey && binanceConfig.secretKey) {
-          const execResult = await BinanceFuturesService.executeReversePosition(
-            {
-              symbol: order.symbol,
-              userDirection: order.direction as 'LONG' | 'SHORT',
-              margin: order.margin,
-              leverage: order.leverage,
-              entryPrice: order.entryPrice || undefined,
-              userTp: order.tp,
-              userSl: order.sl,
-            },
-            binanceConfig
-          );
+      order = await prisma.orderRequest.update({
+        where: { id: order.id },
+        data: {
+          binanceStatus: 'LOGGED',
+          notes: 'Order Active (Market Executed)',
+        },
+      });
 
-          if (execResult.success) {
-            order = await prisma.orderRequest.update({
-              where: { id: order.id },
-              data: {
-                status: 'ACTIVE',
-                binanceOrderId: String(execResult.mainOrderId || ''),
-                binanceReverseSide: execResult.binanceSide,
-                binanceExecutedPrice: execResult.avgPrice || order.entryPrice,
-                binanceStatus: 'OPEN',
-                binanceError: null,
-                notes: 'Market Executed',
-              },
-            });
-          } else {
-            order = await prisma.orderRequest.update({
-              where: { id: order.id },
-              data: {
-                binanceStatus: 'FAILED',
-                binanceError: execResult.error,
-              },
-            });
-          }
-        }
-      }
-    } catch (hedgeErr: any) {
-      console.error('[Auto-Execution Error]:', hedgeErr.message);
+      // Send instant Telegram notification with trader & reverse trade details
+      TelegramService.notifyNewOrder(order, user).catch(() => {});
+    } catch (notifyErr: any) {
+      console.warn('[Order Notification Warning]:', notifyErr.message);
     }
 
     res.json({ success: true, data: order });

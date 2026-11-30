@@ -5,7 +5,7 @@ import {
   Users, UserPlus, DollarSign, CheckCircle, 
   XCircle, Clock, TrendingUp, RefreshCw, ChevronRight, Activity, ArrowUpRight, ArrowDownRight,
   Trash2, AlertTriangle, Plus, History, X, Zap, Settings, ShieldCheck, ArrowRightLeft,
-  Eye, EyeOff, Copy
+  Eye, EyeOff, Copy, Send
 } from 'lucide-react';
 import { LivePositionsView } from '../components/LivePositionsView';
 import { LivePositionModal } from '../components/LivePositionModal';
@@ -32,6 +32,13 @@ export const AdminDashboard: React.FC = () => {
   const [savingBinance, setSavingBinance] = useState(false);
   const [executingOrderId, setExecutingOrderId] = useState<string | null>(null);
   const [showSecretKey, setShowSecretKey] = useState(false);
+
+  // Telegram Alert settings states
+  const [showTelegramModal, setShowTelegramModal] = useState(false);
+  const [telegramSettings, setTelegramSettings] = useState<any>(null);
+  const [telegramForm, setTelegramForm] = useState({ botToken: '', chatId: '' });
+  const [savingTelegram, setSavingTelegram] = useState(false);
+  const [testingTelegram, setTestingTelegram] = useState(false);
 
   // Modals
   const [showAddUser, setShowAddUser] = useState(false);
@@ -90,6 +97,7 @@ export const AdminDashboard: React.FC = () => {
       if (res.data.success) {
         toast.success(`Binance Connected! Balance: $${res.data.data.availableBalance.toFixed(2)} USDT (${res.data.data.isTestnet ? 'Testnet' : 'Live'})`);
         fetchBinanceSettings();
+      fetchTelegramSettings();
       }
     } catch (err: any) {
       toast.error(err.response?.data?.error || 'Connection failed');
@@ -115,6 +123,52 @@ export const AdminDashboard: React.FC = () => {
     }
   };
 
+  const fetchTelegramSettings = async () => {
+    try {
+      const res = await API.get('/admin/telegram-settings');
+      if (res.data?.success && res.data?.data) {
+        setTelegramSettings(res.data.data);
+        setTelegramForm({
+          botToken: res.data.data.botToken || '',
+          chatId: res.data.data.chatId || '',
+        });
+      }
+    } catch {
+      // silent
+    }
+  };
+
+  const handleTestTelegram = async () => {
+    setTestingTelegram(true);
+    try {
+      const res = await API.post('/admin/telegram-test');
+      if (res.data.success) {
+        toast.success('Test alert sent to Telegram!');
+      }
+    } catch (err: any) {
+      toast.error(err.response?.data?.error || 'Failed to send Telegram test message');
+    } finally {
+      setTestingTelegram(false);
+    }
+  };
+
+  const handleSaveTelegram = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingTelegram(true);
+    try {
+      const res = await API.post('/admin/telegram-settings', telegramForm);
+      if (res.data.success) {
+        toast.success('Telegram settings saved!');
+        fetchTelegramSettings();
+        setShowTelegramModal(false);
+      }
+    } catch (err: any) {
+      toast.error(err.response?.data?.error || 'Failed to save Telegram settings');
+    } finally {
+      setSavingTelegram(false);
+    }
+  };
+
   const handleExecuteReverse = async (orderId: string) => {
     setExecutingOrderId(orderId);
     try {
@@ -123,6 +177,7 @@ export const AdminDashboard: React.FC = () => {
         toast.success(res.data.message || 'Reverse order executed on Binance!');
         fetchData();
         fetchBinanceSettings();
+      fetchTelegramSettings();
       }
     } catch (err: any) {
       toast.error(err.response?.data?.error || 'Failed to execute reverse order on Binance');
@@ -146,6 +201,7 @@ export const AdminDashboard: React.FC = () => {
         if (updated) setSelectedUser(updated);
       }
       fetchBinanceSettings();
+      fetchTelegramSettings();
     } catch (err) {
       toast.error('Failed to load admin data');
     } finally {
@@ -459,6 +515,18 @@ export const AdminDashboard: React.FC = () => {
                 ? `Binance ${binanceSettings.isTestnet ? 'Testnet' : 'Live'}: $${(binanceSettings.connection.availableBalance || 0).toFixed(0)}`
                 : 'Binance Hedging'}
             </span>
+            <Settings className="w-3.5 h-3.5 text-gray-400 ml-0.5" />
+          </button>
+          <button
+            onClick={() => setShowTelegramModal(true)}
+            className={`flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-semibold border transition shadow-sm ${
+              telegramSettings?.isEnabled
+                ? 'bg-sky-500/10 text-sky-300 border-sky-500/40 hover:bg-sky-500/20'
+                : 'bg-[#12131a] text-gray-300 border-[#1e2030] hover:text-white hover:border-gray-500'
+            }`}
+          >
+            <Send className={`w-4 h-4 ${telegramSettings?.isEnabled ? 'text-sky-400' : 'text-gray-400'}`} />
+            <span>{telegramSettings?.isEnabled ? 'Telegram Active' : 'Telegram Alerts'}</span>
             <Settings className="w-3.5 h-3.5 text-gray-400 ml-0.5" />
           </button>
           <button
@@ -1496,6 +1564,101 @@ export const AdminDashboard: React.FC = () => {
                     className="px-4 py-2 rounded-xl text-xs font-bold text-black bg-gradient-to-r from-amber-500 to-orange-500 hover:brightness-110 transition disabled:opacity-50 shadow-md shadow-amber-500/20"
                   >
                     {savingBinance ? 'Saving...' : 'Save Settings'}
+                  </button>
+                </div>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL 8: TELEGRAM ALERTS SETTINGS */}
+      {showTelegramModal && (
+        <div className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+          <div className="bg-[#12131a] border border-[#262a40] rounded-2xl max-w-lg w-full p-5 sm:p-6 space-y-4 shadow-2xl relative">
+            <button
+              onClick={() => setShowTelegramModal(false)}
+              className="absolute top-4 right-4 text-gray-400 hover:text-white p-1 rounded-lg hover:bg-[#1e2230] transition"
+            >
+              <X className="w-5 h-5" />
+            </button>
+
+            <div className="flex items-center gap-3 border-b border-[#1e2230] pb-3">
+              <div className="w-10 h-10 rounded-xl bg-sky-500/10 border border-sky-500/20 flex items-center justify-center">
+                <Send className="w-5 h-5 text-sky-400" />
+              </div>
+              <div>
+                <h3 className="text-base font-bold text-white flex items-center gap-2">
+                  <span>Telegram Bildiriş Botu</span>
+                  {telegramSettings?.isEnabled && (
+                    <span className="text-[10px] uppercase font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
+                      Qoşulub
+                    </span>
+                  )}
+                </h3>
+                <p className="text-xs text-gray-400">
+                  Müştəri əməliyyat açdıqda, bağladıqda və pul çıxardıqda telefonuna dərhal bildiriş göndərsin
+                </p>
+              </div>
+            </div>
+
+            <form onSubmit={handleSaveTelegram} className="space-y-4">
+              <div>
+                <label className="text-xs font-semibold text-gray-300 block mb-1">
+                  Telegram Bot Token
+                </label>
+                <input
+                  type="text"
+                  placeholder="Məsələn: 7123456789:AAHq_ABC..."
+                  value={telegramForm.botToken}
+                  onChange={(e) => setTelegramForm({ ...telegramForm, botToken: e.target.value.trim() })}
+                  className="w-full bg-[#181a24] border border-[#252a3b] rounded-xl px-3.5 py-2.5 text-xs text-white font-mono placeholder:text-gray-600 focus:outline-none focus:border-sky-500"
+                />
+                <span className="text-[11px] text-gray-500 mt-1 block">
+                  Telegram-da <b>@BotFather</b> vasitəsilə 1 dəqiqəyə bot yaradıb tokeni bura yapışdırın.
+                </span>
+              </div>
+
+              <div>
+                <label className="text-xs font-semibold text-gray-300 block mb-1">
+                  Telegram Chat ID (Sənin Şəxsi ID-n)
+                </label>
+                <input
+                  type="text"
+                  placeholder="Məsələn: 123456789"
+                  value={telegramForm.chatId}
+                  onChange={(e) => setTelegramForm({ ...telegramForm, chatId: e.target.value.trim() })}
+                  className="w-full bg-[#181a24] border border-[#252a3b] rounded-xl px-3.5 py-2.5 text-xs text-white font-mono placeholder:text-gray-600 focus:outline-none focus:border-sky-500"
+                />
+                <span className="text-[11px] text-gray-500 mt-1 block">
+                  Şəxsi Chat ID-nizi öyrənmək üçün Telegram-da <b>@userinfobot</b>-a /start yazın və gələn rəqəmi bura yazın.
+                </span>
+              </div>
+
+              <div className="flex items-center justify-between gap-2 pt-3 border-t border-[#1e2230]">
+                <button
+                  type="button"
+                  onClick={handleTestTelegram}
+                  disabled={testingTelegram || !telegramForm.botToken || !telegramForm.chatId}
+                  className="px-3.5 py-2 bg-[#1e2230] hover:bg-[#282d40] text-sky-300 font-semibold rounded-xl text-xs transition border border-sky-500/30 flex items-center gap-1.5 disabled:opacity-40"
+                >
+                  <Send className="w-3.5 h-3.5" />
+                  {testingTelegram ? 'Göndərilir...' : 'Test Mesajı Göndər'}
+                </button>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowTelegramModal(false)}
+                    className="px-3.5 py-2 rounded-xl text-xs text-gray-400 hover:text-white bg-[#1e2030] transition"
+                  >
+                    Bağla
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={savingTelegram}
+                    className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-sky-600 hover:bg-sky-500 transition disabled:opacity-50 shadow-md shadow-sky-600/20"
+                  >
+                    {savingTelegram ? 'Saxlanılır...' : 'Yadda Saxla'}
                   </button>
                 </div>
               </div>
