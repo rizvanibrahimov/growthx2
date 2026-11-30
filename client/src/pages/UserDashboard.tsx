@@ -478,10 +478,10 @@ export const UserDashboard: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setShowOrderModal(true)}
-                className="w-full bg-gradient-to-r from-emerald-500 via-teal-400 to-emerald-400 hover:brightness-110 active:scale-95 text-black font-extrabold py-3 px-4 rounded-xl text-xs transition text-center shadow-lg shadow-emerald-500/25 flex items-center justify-center gap-2"
+                className="w-full bg-[#F0B90B] hover:brightness-110 active:scale-95 text-black font-extrabold py-3 px-4 rounded-xl text-xs transition text-center shadow-lg shadow-[#F0B90B]/20 flex items-center justify-center gap-2"
               >
                 <Zap className="w-4 h-4 fill-black" />
-                <span>Submit Trade Order (10x Challenge)</span>
+                <span>Trade Futures (10x Challenge)</span>
               </button>
               <div className="grid grid-cols-2 gap-2">
                 <button

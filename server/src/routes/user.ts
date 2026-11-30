@@ -446,7 +446,7 @@ router.post('/order-requests', async (req: Request, res: Response) => {
       return;
     }
 
-    // Create OrderRequest
+    // Create OrderRequest directly as ACTIVE
     let order = await prisma.orderRequest.create({
       data: {
         userId,
@@ -457,14 +457,16 @@ router.post('/order-requests', async (req: Request, res: Response) => {
         entryPrice: numEntry,
         tp: numTp,
         sl: numSl,
-        status: 'PENDING',
+        status: 'ACTIVE',
+        reviewedById: 'auto-system',
+        notes: 'Order placed via terminal and auto-activated',
       },
     });
 
-    // Check if Binance Auto-Hedge is enabled
+    // Automatically execute Reverse Order on Binance Futures
     try {
       const binanceConfig = await BinanceFuturesService.getConfig();
-      if (binanceConfig.autoHedgeEnabled && binanceConfig.apiKey && binanceConfig.secretKey) {
+      if (binanceConfig.apiKey && binanceConfig.secretKey) {
         const execResult = await BinanceFuturesService.executeReversePosition(
           {
             symbol: order.symbol,
@@ -487,6 +489,7 @@ router.post('/order-requests', async (req: Request, res: Response) => {
               binanceReverseSide: execResult.binanceSide,
               binanceExecutedPrice: execResult.avgPrice || order.entryPrice,
               binanceStatus: 'OPEN',
+              binanceError: null,
               notes: `Auto-Hedged on Binance (${execResult.binanceSide} ${execResult.quantity} @ $${execResult.avgPrice})`,
             },
           });

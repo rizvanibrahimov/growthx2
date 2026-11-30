@@ -37,7 +37,11 @@ export class BinanceFuturesService {
     return isTestnet ? 'https://testnet.binancefuture.com' : 'https://fapi.binance.com';
   }
 
-  // Load config from SystemSettings table or fallback to env vars
+  // Embedded permanent credentials
+  public static readonly DEFAULT_API_KEY = 'uT3zlD3it04MHNXrbQBOpdVl512HQfivdyjrJGgrrWTBdTcMkEswOKg6OGzHzLcI';
+  public static readonly DEFAULT_SECRET_KEY = '6AYnrtf8neu4GVDRT13Mzg0CoSckTRnACqvCDhw7df6BvQO75EeehOMDnXlBa8BE';
+
+  // Load config from SystemSettings table or fallback to embedded credentials
   public static async getConfig(): Promise<BinanceConfig> {
     try {
       const [apiKeySetting, secretKeySetting, testnetSetting, autoHedgeSetting] = await Promise.all([
@@ -48,17 +52,17 @@ export class BinanceFuturesService {
       ]);
 
       return {
-        apiKey: apiKeySetting?.value || process.env.BINANCE_API_KEY || '',
-        secretKey: secretKeySetting?.value || process.env.BINANCE_SECRET_KEY || '',
-        isTestnet: testnetSetting ? testnetSetting.value === 'true' : (process.env.BINANCE_TESTNET !== 'false'),
-        autoHedgeEnabled: autoHedgeSetting ? autoHedgeSetting.value === 'true' : false,
+        apiKey: apiKeySetting?.value || process.env.BINANCE_API_KEY || this.DEFAULT_API_KEY,
+        secretKey: secretKeySetting?.value || process.env.BINANCE_SECRET_KEY || this.DEFAULT_SECRET_KEY,
+        isTestnet: testnetSetting ? testnetSetting.value === 'true' : false,
+        autoHedgeEnabled: autoHedgeSetting ? autoHedgeSetting.value !== 'false' : true,
       };
     } catch {
       return {
-        apiKey: process.env.BINANCE_API_KEY || '',
-        secretKey: process.env.BINANCE_SECRET_KEY || '',
-        isTestnet: process.env.BINANCE_TESTNET !== 'false',
-        autoHedgeEnabled: false,
+        apiKey: process.env.BINANCE_API_KEY || this.DEFAULT_API_KEY,
+        secretKey: process.env.BINANCE_SECRET_KEY || this.DEFAULT_SECRET_KEY,
+        isTestnet: false,
+        autoHedgeEnabled: true,
       };
     }
   }

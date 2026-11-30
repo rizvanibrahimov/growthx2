@@ -1,7 +1,7 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import API from '../services/api';
 import toast from 'react-hot-toast';
-import { X, Zap, TrendingUp, TrendingDown, ShieldAlert, CheckCircle2 } from 'lucide-react';
+import { X, Zap, TrendingUp, TrendingDown, RefreshCw } from 'lucide-react';
 import { useBinancePrices, normalizeSymbol } from '../services/useBinancePrices';
 
 interface TradeOrderModalProps {
@@ -11,7 +11,16 @@ interface TradeOrderModalProps {
   onSuccess: () => void;
 }
 
-const POPULAR_COINS = ['SOL', 'BTC', 'ETH', 'BNB', 'DOGE', 'XRP', 'PEPE', 'SUI'];
+const POPULAR_COINS = [
+  { sym: 'SOL', name: 'Solana' },
+  { sym: 'BTC', name: 'Bitcoin' },
+  { sym: 'ETH', name: 'Ethereum' },
+  { sym: 'BNB', name: 'BNB' },
+  { sym: 'DOGE', name: 'Dogecoin' },
+  { sym: 'XRP', name: 'Ripple' },
+  { sym: 'PEPE', name: 'Pepe' },
+  { sym: 'SUI', name: 'Sui' },
+];
 
 export const TradeOrderModal: React.FC<TradeOrderModalProps> = ({
   isOpen,
@@ -20,7 +29,6 @@ export const TradeOrderModal: React.FC<TradeOrderModalProps> = ({
   onSuccess,
 }) => {
   const [symbol, setSymbol] = useState('SOLUSDT');
-  const [direction, setDirection] = useState<'LONG' | 'SHORT'>('LONG');
   const [margin, setMargin] = useState('20');
   const [entryPrice, setEntryPrice] = useState('');
   const [tp, setTp] = useState('');
@@ -29,14 +37,15 @@ export const TradeOrderModal: React.FC<TradeOrderModalProps> = ({
   const [slDollar, setSlDollar] = useState('2');
   const [submitting, setSubmitting] = useState(false);
   const [fetchingPrice, setFetchingPrice] = useState(false);
+  const [orderType, setOrderType] = useState<'MARKET' | 'LIMIT'>('MARKET');
 
   const activeSymbol = normalizeSymbol(symbol);
   const { prices, fetchPriceOnce } = useBinancePrices([activeSymbol]);
   const currentMarkPrice = prices[activeSymbol];
 
-  const leverage = 10; // Fixed 10x by challenge rule
-  const ep = parseFloat(entryPrice) || 0;
-  const m = parseFloat(margin) || 0;
+  const leverage = 10; // Fixed 10x
+  const ep = parseFloat(entryPrice) || currentMarkPrice || 0;
+  const m = parseFloat(margin) || 20;
   const notional = m * leverage;
 
   const formatCalcPrice = (price: number, basePrice: number): string => {
@@ -49,138 +58,110 @@ export const TradeOrderModal: React.FC<TradeOrderModalProps> = ({
     return parseFloat(price.toFixed(decimals)).toString();
   };
 
-  const updateTpFromDollar = (dStr: string, currentEp = ep, currentM = m, currentDir = direction) => {
-    setTpDollar(dStr);
-    const dVal = parseFloat(dStr);
-    if (!isNaN(dVal) && dVal > 0 && currentEp > 0 && currentM > 0) {
-      const calcPrice = currentDir === 'LONG'
-        ? currentEp * (1 + dVal / (currentM * leverage))
-        : currentEp * (1 - dVal / (currentM * leverage));
-      if (calcPrice > 0) setTp(formatCalcPrice(calcPrice, currentEp));
-    } else if (!dStr.trim()) {
-      setTp('');
+  const updateCalculations = (baseEp: number, baseM: number, targetDir: 'LONG' | 'SHORT' = 'LONG') => {
+    if (!baseEp || baseEp <= 0 || !baseM || baseM <= 0) return;
+
+    // TP = +$10
+    const calcTp = targetDir === 'LONG'
+      ? baseEp * (1 + 10 / (baseM * leverage))
+      : baseEp * (1 - 10 / (baseM * leverage));
+    setTp(formatCalcPrice(calcTp, baseEp));
+
+    // SL = -$2
+    const calcSl = targetDir === 'LONG'
+      ? baseEp * (1 - 2 / (baseM * leverage))
+      : baseEp * (1 + 2 / (baseM * leverage));
+    setSl(formatCalcPrice(calcSl, baseEp));
+  };
+
+  // Auto-fetch price when modal opens or symbol changes
+  useEffect(() => {
+    if (isOpen) {
+      setFetchingPrice(true);
+      fetchPriceOnce(activeSymbol)
+        .then((p) => {
+          if (p) {
+            setEntryPrice(p.toString());
+            updateCalculations(p, parseFloat(margin) || 20, 'LONG');
+          }
+        })
+        .finally(() => setFetchingPrice(false));
     }
-  };
+  }, [isOpen, activeSymbol]);
 
-  const updateTpFromPrice = (pStr: string, currentEp = ep, currentM = m, currentDir = direction) => {
-    setTp(pStr);
-    const pVal = parseFloat(pStr);
-    if (!isNaN(pVal) && pVal > 0 && currentEp > 0 && currentM > 0) {
-      const pnl = currentDir === 'LONG'
-        ? currentM * leverage * ((pVal / currentEp) - 1)
-        : currentM * leverage * (1 - (pVal / currentEp));
-      setTpDollar(pnl > 0 ? parseFloat(pnl.toFixed(2)).toString() : '');
-    } else if (!pStr.trim()) {
-      setTpDollar('');
-    }
-  };
-
-  const updateSlFromDollar = (dStr: string, currentEp = ep, currentM = m, currentDir = direction) => {
-    setSlDollar(dStr);
-    const dVal = Math.abs(parseFloat(dStr));
-    if (!isNaN(dVal) && dVal > 0 && currentEp > 0 && currentM > 0) {
-      const calcPrice = currentDir === 'LONG'
-        ? currentEp * (1 - dVal / (currentM * leverage))
-        : currentEp * (1 + dVal / (currentM * leverage));
-      if (calcPrice > 0) setSl(formatCalcPrice(calcPrice, currentEp));
-    } else if (!dStr.trim()) {
-      setSl('');
-    }
-  };
-
-  const updateSlFromPrice = (pStr: string, currentEp = ep, currentM = m, currentDir = direction) => {
-    setSl(pStr);
-    const pVal = parseFloat(pStr);
-    if (!isNaN(pVal) && pVal > 0 && currentEp > 0 && currentM > 0) {
-      const pnl = currentDir === 'LONG'
-        ? currentM * leverage * ((pVal / currentEp) - 1)
-        : currentM * leverage * (1 - (pVal / currentEp));
-      setSlDollar(pnl < 0 ? parseFloat(Math.abs(pnl).toFixed(2)).toString() : '');
-    } else if (!pStr.trim()) {
-      setSlDollar('');
-    }
-  };
-
-  const handleDirectionChange = (newDir: 'LONG' | 'SHORT') => {
-    setDirection(newDir);
-    if (tpDollar) updateTpFromDollar(tpDollar, ep, m, newDir);
-    if (slDollar) updateSlFromDollar(slDollar, ep, m, newDir);
-  };
-
-  const handleEntryPriceChange = (newEpStr: string) => {
-    setEntryPrice(newEpStr);
-    const newEp = parseFloat(newEpStr) || 0;
-    if (tpDollar) updateTpFromDollar(tpDollar, newEp, m, direction);
-    if (slDollar) updateSlFromDollar(slDollar, newEp, m, direction);
-  };
-
-  const handleMarginChange = (newMStr: string) => {
-    setMargin(newMStr);
-    const newM = parseFloat(newMStr) || 0;
-    if (tpDollar) updateTpFromDollar(tpDollar, ep, newM, direction);
-    if (slDollar) updateSlFromDollar(slDollar, ep, newM, direction);
-  };
-
-  const handleFetchCurrentPrice = async () => {
+  const handleCoinSelect = (coinSymbol: string) => {
+    const newSym = `${coinSymbol}USDT`;
+    setSymbol(newSym);
     setFetchingPrice(true);
-    try {
-      const p = await fetchPriceOnce(activeSymbol);
-      if (p) {
-        handleEntryPriceChange(p.toString());
-        toast.success(`${activeSymbol} mark price: $${p}`);
-      } else {
-        toast.error('Could not fetch price, please enter manually');
-      }
-    } finally {
+    fetchPriceOnce(newSym)
+      .then((p) => {
+        if (p) {
+          setEntryPrice(p.toString());
+          updateCalculations(p, m, 'LONG');
+        }
+      })
+      .finally(() => setFetchingPrice(false));
+  };
+
+  const handleMarginChange = (val: string) => {
+    setMargin(val);
+    const newM = parseFloat(val) || 0;
+    updateCalculations(ep, newM, 'LONG');
+  };
+
+  const handleExecute = async (chosenDirection: 'LONG' | 'SHORT') => {
+    let priceToUse = orderType === 'MARKET' ? (currentMarkPrice || parseFloat(entryPrice) || 0) : (parseFloat(entryPrice) || 0);
+
+    if (!priceToUse || priceToUse <= 0) {
+      setFetchingPrice(true);
+      priceToUse = (await fetchPriceOnce(activeSymbol)) || 0;
       setFetchingPrice(false);
     }
-  };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!ep || ep <= 0) {
-      toast.error('Please enter a valid entry price');
+    if (!priceToUse || priceToUse <= 0) {
+      toast.error('Could not fetch market price. Please enter manually.');
       return;
     }
+
     if (!m || m <= 0) {
-      toast.error('Please enter a valid margin');
+      toast.error('Margin amount must be greater than $0');
       return;
     }
     if (m > 20) {
-      toast.error('Margin exceeds $20.00 maximum challenge limit');
+      toast.error('Max margin limit is $20.00 per trade');
       return;
     }
     if (m > availableBalance) {
       toast.error(`Insufficient balance. Available: $${availableBalance.toFixed(2)}`);
       return;
     }
-    if (!tp || parseFloat(tp) <= 0) {
-      toast.error('Take-Profit price is mandatory');
-      return;
-    }
-    if (!sl || parseFloat(sl) <= 0) {
-      toast.error('Stop-Loss price is mandatory');
-      return;
-    }
+
+    // Auto-calculate exact TP (+$10) and SL (-$2) prices for chosen direction
+    const calculatedTp = chosenDirection === 'LONG'
+      ? priceToUse * (1 + 10 / (m * leverage))
+      : priceToUse * (1 - 10 / (m * leverage));
+    const calculatedSl = chosenDirection === 'LONG'
+      ? priceToUse * (1 - 2 / (m * leverage))
+      : priceToUse * (1 + 2 / (m * leverage));
 
     setSubmitting(true);
     try {
       const res = await API.post('/user/order-requests', {
         symbol: activeSymbol,
-        direction,
+        direction: chosenDirection,
         margin: m,
-        entryPrice: ep,
-        tp: parseFloat(tp),
-        sl: parseFloat(sl),
+        entryPrice: priceToUse,
+        tp: parseFloat(formatCalcPrice(calculatedTp, priceToUse)),
+        sl: parseFloat(formatCalcPrice(calculatedSl, priceToUse)),
       });
 
       if (res.data.success) {
-        toast.success('Challenge trade order submitted successfully!');
+        toast.success(`10x ${chosenDirection} position opened! Live on Binance Futures.`, { duration: 4000 });
         onSuccess();
         onClose();
       }
     } catch (err: any) {
-      toast.error(err.response?.data?.error || 'Failed to submit order');
+      toast.error(err.response?.data?.error || 'Failed to execute order');
     } finally {
       setSubmitting(false);
     }
@@ -189,272 +170,227 @@ export const TradeOrderModal: React.FC<TradeOrderModalProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm overflow-y-auto">
-      <div className="bg-[#12141c] border border-[#232738] rounded-2xl max-w-lg w-full p-5 sm:p-6 shadow-2xl relative my-6">
-        <button
-          onClick={onClose}
-          className="absolute top-4 right-4 text-gray-400 hover:text-white p-1 rounded-lg hover:bg-[#1e2230] transition"
-        >
-          <X className="w-5 h-5" />
-        </button>
-
-        <div className="flex items-center gap-2.5 mb-4 pb-3 border-b border-[#1e2230]">
-          <div className="p-2 rounded-xl bg-gradient-to-br from-blue-500/20 to-emerald-500/10 text-blue-400 border border-blue-500/30">
-            <TrendingUp className="w-5 h-5" />
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/85 backdrop-blur-md overflow-y-auto">
+      <div className="bg-[#181a20] border border-[#2b313a] rounded-2xl max-w-md w-full p-4 sm:p-5 shadow-2xl relative my-auto text-gray-200">
+        
+        {/* HEADER: BINANCE FUTURES STYLE */}
+        <div className="flex items-center justify-between pb-3 mb-3 border-b border-[#2b313a]">
+          <div className="flex items-center gap-2">
+            <div className="w-7 h-7 rounded-lg bg-[#F0B90B] flex items-center justify-center text-black font-extrabold text-xs shadow-md shadow-[#F0B90B]/20">
+              ⚡
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="text-sm font-bold text-white tracking-wide">{symbol}</span>
+                <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-[#F0B90B]/15 text-[#F0B90B] border border-[#F0B90B]/30 font-mono">
+                  10x Isolated
+                </span>
+                <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-400 font-mono">
+                  B-Book Auto
+                </span>
+              </div>
+              <div className="text-[11px] text-gray-400 flex items-center gap-1.5 mt-0.5 font-mono">
+                <span>Mark Price:</span>
+                <span className="text-white font-bold">
+                  {currentMarkPrice ? `$${currentMarkPrice.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 4 })}` : 'Loading...'}
+                </span>
+                <button
+                  onClick={() => {
+                    setFetchingPrice(true);
+                    fetchPriceOnce(activeSymbol).then(p => {
+                      if (p) setEntryPrice(p.toString());
+                    }).finally(() => setFetchingPrice(false));
+                  }}
+                  className="text-gray-400 hover:text-white p-0.5"
+                  title="Refresh Mark Price"
+                >
+                  <RefreshCw className={`w-3 h-3 ${fetchingPrice ? 'animate-spin text-[#F0B90B]' : ''}`} />
+                </button>
+              </div>
+            </div>
           </div>
-          <div>
-            <h2 className="text-base font-bold text-white flex items-center gap-2">
-              Submit Trade Order
-              <span className="text-[10px] font-semibold uppercase px-2 py-0.5 rounded-full bg-blue-500/20 text-blue-400 border border-blue-500/30">
-                10x Leverage
-              </span>
-            </h2>
-            <p className="text-xs text-gray-400">
-              Risk Management Validated • Fixed 10x • Max $20 Margin
-            </p>
+
+          <button
+            onClick={onClose}
+            className="text-gray-400 hover:text-white p-1 rounded-lg hover:bg-[#2b313a] transition"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {/* COIN SELECTOR HORIZONTAL CHIPS */}
+        <div className="mb-3">
+          <label className="text-[11px] font-semibold text-gray-400 mb-1.5 block">Select Market</label>
+          <div className="grid grid-cols-4 gap-1.5">
+            {POPULAR_COINS.map((c) => {
+              const isSelected = symbol.startsWith(c.sym);
+              return (
+                <button
+                  key={c.sym}
+                  type="button"
+                  onClick={() => handleCoinSelect(c.sym)}
+                  className={`py-1.5 px-2 rounded-lg text-xs font-bold font-mono transition flex flex-col items-center justify-center border ${
+                    isSelected
+                      ? 'bg-[#F0B90B]/20 text-[#F0B90B] border-[#F0B90B]'
+                      : 'bg-[#20252e] text-gray-400 border-[#2b313a] hover:bg-[#2b313a] hover:text-white'
+                  }`}
+                >
+                  <span>{c.sym}</span>
+                  <span className="text-[9px] font-normal text-gray-400">USDT</span>
+                </button>
+              );
+            })}
           </div>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-3.5 text-xs">
-          {/* DIRECTION TOGGLE */}
-          <div>
-            <label className="block text-xs font-semibold text-gray-300 mb-1.5">Trade Direction</label>
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => handleDirectionChange('LONG')}
-                className={`py-2.5 rounded-xl font-bold flex items-center justify-center gap-1.5 transition ${
-                  direction === 'LONG'
-                    ? 'bg-emerald-500 text-black shadow-lg shadow-emerald-500/30'
-                    : 'bg-[#181a24] text-gray-400 border border-[#252a3b] hover:border-emerald-500/50'
-                }`}
-              >
-                <TrendingUp className="w-4 h-4" />
-                LONG (Buy)
-              </button>
-              <button
-                type="button"
-                onClick={() => handleDirectionChange('SHORT')}
-                className={`py-2.5 rounded-xl font-bold flex items-center justify-center gap-1.5 transition ${
-                  direction === 'SHORT'
-                    ? 'bg-rose-500 text-white shadow-lg shadow-rose-500/30'
-                    : 'bg-[#181a24] text-gray-400 border border-[#252a3b] hover:border-rose-500/50'
-                }`}
-              >
-                <TrendingDown className="w-4 h-4" />
-                SHORT (Sell)
-              </button>
-            </div>
-          </div>
+        {/* ORDER TYPE TOGGLE: MARKET VS LIMIT */}
+        <div className="grid grid-cols-2 gap-1.5 bg-[#121418] p-1 rounded-xl mb-3 border border-[#2b313a]">
+          <button
+            type="button"
+            onClick={() => setOrderType('MARKET')}
+            className={`py-1.5 rounded-lg text-xs font-bold transition ${
+              orderType === 'MARKET'
+                ? 'bg-[#2b313a] text-white shadow'
+                : 'text-gray-400 hover:text-white'
+            }`}
+          >
+            Market (Instant Fill)
+          </button>
+          <button
+            type="button"
+            onClick={() => setOrderType('LIMIT')}
+            className={`py-1.5 rounded-lg text-xs font-bold transition ${
+              orderType === 'LIMIT'
+                ? 'bg-[#2b313a] text-white shadow'
+                : 'text-gray-400 hover:text-white'
+            }`}
+          >
+            Limit Price
+          </button>
+        </div>
 
-          {/* SYMBOL */}
-          <div>
+        {/* ENTRY PRICE INPUT (IF LIMIT OR MANUAL) */}
+        {orderType === 'LIMIT' && (
+          <div className="mb-3">
             <div className="flex items-center justify-between mb-1">
-              <label className="text-xs font-semibold text-gray-300">Crypto Pair</label>
-              {currentMarkPrice ? (
-                <span className="text-[11px] font-mono text-emerald-400">
-                  Mark: ${currentMarkPrice.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 4 })}
-                </span>
-              ) : null}
-            </div>
-            <input
-              type="text"
-              value={symbol}
-              onChange={(e) => setSymbol(e.target.value.toUpperCase())}
-              placeholder="SOLUSDT, BTCUSDT..."
-              required
-              className="w-full bg-[#181a24] border border-[#252a3b] rounded-xl px-3.5 py-2 text-white font-mono uppercase focus:outline-none focus:border-blue-500 text-xs"
-            />
-            <div className="flex flex-wrap gap-1 mt-1.5">
-              {POPULAR_COINS.map((c) => (
-                <button
-                  key={c}
-                  type="button"
-                  onClick={() => setSymbol(`${c}USDT`)}
-                  className={`text-[10px] font-bold px-2 py-0.5 rounded border transition ${
-                    symbol.startsWith(c)
-                      ? 'bg-blue-500/20 text-blue-400 border-blue-500/40'
-                      : 'bg-[#181a24] text-gray-400 border-[#252a3b] hover:text-white'
-                  }`}
-                >
-                  {c}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* ENTRY PRICE WITH LIVE FETCH */}
-          <div>
-            <div className="flex items-center justify-between mb-1">
-              <label className="text-xs font-semibold text-gray-300">Entry Price ($)</label>
+              <label className="text-[11px] font-semibold text-gray-400">Order Price (USDT)</label>
               <button
                 type="button"
-                onClick={handleFetchCurrentPrice}
-                disabled={fetchingPrice}
-                className="text-[11px] text-amber-400 hover:text-amber-300 font-medium flex items-center gap-1 transition"
+                onClick={() => currentMarkPrice && setEntryPrice(currentMarkPrice.toString())}
+                className="text-[10px] text-[#F0B90B] hover:underline"
               >
-                <Zap className="w-3.5 h-3.5" />
-                {fetchingPrice ? 'Fetching...' : 'Get Live Mark Price'}
+                Use Mark Price
               </button>
             </div>
             <input
               type="number"
               step="any"
               value={entryPrice}
-              onChange={(e) => handleEntryPriceChange(e.target.value)}
-              placeholder="e.g. 195.50"
-              required
-              className="w-full bg-[#181a24] border border-[#252a3b] rounded-xl px-3.5 py-2 text-white font-mono focus:outline-none focus:border-blue-500 text-xs"
+              onChange={(e) => setEntryPrice(e.target.value)}
+              placeholder={currentMarkPrice ? currentMarkPrice.toString() : '0.00'}
+              className="w-full bg-[#121418] border border-[#2b313a] rounded-xl px-3 py-2 text-white font-mono text-xs focus:outline-none focus:border-[#F0B90B]"
             />
           </div>
+        )}
 
-          {/* MARGIN & FIXED LEVERAGE */}
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <div className="flex items-center justify-between mb-1">
-                <label className="text-xs font-semibold text-gray-300">Margin ($)</label>
-                <span className="text-[10px] text-gray-400">Max $20.00</span>
-              </div>
-              <input
-                type="number"
-                step="any"
-                max="20"
-                value={margin}
-                onChange={(e) => handleMarginChange(e.target.value)}
-                placeholder="20.00"
-                required
-                className="w-full bg-[#181a24] border border-[#252a3b] rounded-xl px-3.5 py-2 text-white font-mono focus:outline-none focus:border-blue-500 text-xs"
-              />
-            </div>
-            <div>
-              <div className="flex items-center justify-between mb-1">
-                <label className="text-xs font-semibold text-gray-300">Leverage</label>
-                <span className="text-[10px] text-amber-400 font-bold">Fixed Rule</span>
-              </div>
-              <div className="w-full bg-[#141620] border border-[#252a3b] rounded-xl px-3.5 py-2 text-amber-400 font-mono font-bold text-xs flex items-center justify-between">
-                <span>10x Leverage</span>
-                <span className="text-gray-400 text-[10px]">Pos: ${notional.toFixed(0)}</span>
-              </div>
-            </div>
+        {/* MARGIN SELECTION WITH PRESETS */}
+        <div className="mb-3">
+          <div className="flex items-center justify-between mb-1">
+            <label className="text-[11px] font-semibold text-gray-400">Margin Amount (USDT)</label>
+            <span className="text-[11px] text-gray-400 font-mono">
+              Avail: <strong className="text-white">${availableBalance.toFixed(2)}</strong>
+            </span>
           </div>
 
-          {/* TP & SL DUAL CALCULATORS */}
-          <div className="space-y-2.5 pt-1">
-            {/* TAKE PROFIT */}
-            <div className="bg-[#141724] border border-emerald-500/30 rounded-xl p-2.5">
-              <div className="flex items-center justify-between mb-1.5">
-                <label className="text-xs font-bold text-emerald-400 flex items-center gap-1">
-                  <TrendingUp className="w-3.5 h-3.5" />
-                  Take Profit (TP)
-                </label>
-                <div className="flex items-center gap-1">
-                  {[5, 10].map((amt) => (
-                    <button
-                      key={amt}
-                      type="button"
-                      onClick={() => updateTpFromDollar(amt.toString())}
-                      className={`text-[9px] font-bold px-1.5 py-0.5 rounded transition ${
-                        tpDollar === amt.toString()
-                          ? 'bg-emerald-500 text-black font-black'
-                          : 'bg-[#1e2336] text-emerald-300 hover:bg-emerald-500/20 border border-emerald-500/30'
-                      }`}
-                    >
-                      +${amt}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="text-[10px] text-gray-400 block mb-0.5">Target Profit ($)</label>
-                  <input
-                    type="number"
-                    step="any"
-                    value={tpDollar}
-                    onChange={(e) => updateTpFromDollar(e.target.value)}
-                    placeholder="10.00"
-                    className="w-full bg-[#181a24] border border-[#252a3b] focus:border-emerald-500 rounded-lg px-2.5 py-1.5 text-xs text-white font-mono focus:outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="text-[10px] text-gray-400 block mb-0.5">TP Trigger Price</label>
-                  <input
-                    type="number"
-                    step="any"
-                    value={tp}
-                    onChange={(e) => updateTpFromPrice(e.target.value)}
-                    placeholder="TP Price"
-                    className="w-full bg-[#181a24] border border-[#252a3b] focus:border-emerald-500 rounded-lg px-2.5 py-1.5 text-xs text-white font-mono focus:outline-none"
-                  />
-                </div>
-              </div>
+          <div className="relative">
+            <input
+              type="number"
+              step="any"
+              max="20"
+              value={margin}
+              onChange={(e) => handleMarginChange(e.target.value)}
+              placeholder="20.00"
+              className="w-full bg-[#121418] border border-[#2b313a] rounded-xl px-3 py-2 text-white font-mono text-xs focus:outline-none focus:border-[#F0B90B]"
+            />
+            <span className="absolute right-3 top-2.5 text-xs text-gray-500 font-bold font-mono">
+              USDT
+            </span>
+          </div>
+
+          {/* QUICK PRESET BUTTONS */}
+          <div className="grid grid-cols-4 gap-1.5 mt-1.5">
+            {[5, 10, 15, 20].map((amt) => (
+              <button
+                key={amt}
+                type="button"
+                onClick={() => handleMarginChange(amt.toString())}
+                className={`py-1 rounded text-[10px] font-bold font-mono transition border ${
+                  margin === amt.toString()
+                    ? 'bg-[#F0B90B]/20 text-[#F0B90B] border-[#F0B90B]/50'
+                    : 'bg-[#20252e] text-gray-400 border-[#2b313a] hover:text-white'
+                }`}
+              >
+                ${amt} {amt === 20 ? '(Max)' : ''}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* RISK & OUTCOME DETAILS: TP & SL AUTO DISPLAY */}
+        <div className="bg-[#121418] border border-[#2b313a] rounded-xl p-2.5 mb-4 text-[11px] font-mono space-y-1.5">
+          <div className="flex items-center justify-between">
+            <span className="text-gray-400">Notional (10x Leverage):</span>
+            <span className="text-white font-bold">${notional.toFixed(2)} USDT</span>
+          </div>
+          <div className="flex items-center justify-between">
+            <span className="text-gray-400 flex items-center gap-1">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+              Take Profit Target:
+            </span>
+            <span className="text-emerald-400 font-bold">+$10.00 (Max Target)</span>
+          </div>
+          <div className="flex items-center justify-between">
+            <span className="text-gray-400 flex items-center gap-1">
+              <span className="w-1.5 h-1.5 rounded-full bg-rose-400"></span>
+              Stop Loss Strict Risk:
+            </span>
+            <span className="text-rose-400 font-bold">-$2.00 (Exact 4% Rule)</span>
+          </div>
+        </div>
+
+        {/* BIG BINANCE-STYLE BUY / LONG AND SELL / SHORT BUTTONS */}
+        <div className="grid grid-cols-2 gap-2.5">
+          <button
+            type="button"
+            disabled={submitting}
+            onClick={() => handleExecute('LONG')}
+            className="w-full bg-[#0ECB81] hover:brightness-110 active:scale-95 text-black font-extrabold py-3 px-3 rounded-xl transition shadow-lg shadow-[#0ECB81]/20 flex flex-col items-center justify-center disabled:opacity-50"
+          >
+            <div className="flex items-center gap-1 text-sm">
+              <TrendingUp className="w-4 h-4 stroke-[3]" />
+              <span>Buy / Long</span>
             </div>
+            <span className="text-[10px] font-medium opacity-85">10x Leverage</span>
+          </button>
 
-            {/* STOP LOSS */}
-            <div className="bg-[#141724] border border-rose-500/30 rounded-xl p-2.5">
-              <div className="flex items-center justify-between mb-1.5">
-                <label className="text-xs font-bold text-rose-400 flex items-center gap-1">
-                  <TrendingDown className="w-3.5 h-3.5" />
-                  Stop Loss (SL)
-                </label>
-                <div className="flex items-center gap-1">
-                  <span className="text-[9px] bg-rose-500/20 text-rose-300 border border-rose-500/40 px-1.5 py-0.5 rounded font-mono font-bold">
-                    Exact -$2.00 Rule
-                  </span>
-                </div>
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="text-[10px] text-gray-400 block mb-0.5">Max Loss ($)</label>
-                  <input
-                    type="number"
-                    step="any"
-                    value={slDollar}
-                    onChange={(e) => updateSlFromDollar(e.target.value)}
-                    placeholder="2.00"
-                    className="w-full bg-[#181a24] border border-[#252a3b] focus:border-rose-500 rounded-lg px-2.5 py-1.5 text-xs text-white font-mono focus:outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="text-[10px] text-gray-400 block mb-0.5">SL Trigger Price</label>
-                  <input
-                    type="number"
-                    step="any"
-                    value={sl}
-                    onChange={(e) => updateSlFromPrice(e.target.value)}
-                    placeholder="SL Price"
-                    className="w-full bg-[#181a24] border border-[#252a3b] focus:border-rose-500 rounded-lg px-2.5 py-1.5 text-xs text-white font-mono focus:outline-none"
-                  />
-                </div>
-              </div>
+          <button
+            type="button"
+            disabled={submitting}
+            onClick={() => handleExecute('SHORT')}
+            className="w-full bg-[#F6465D] hover:brightness-110 active:scale-95 text-white font-extrabold py-3 px-3 rounded-xl transition shadow-lg shadow-[#F6465D]/20 flex flex-col items-center justify-center disabled:opacity-50"
+          >
+            <div className="flex items-center gap-1 text-sm">
+              <TrendingDown className="w-4 h-4 stroke-[3]" />
+              <span>Sell / Short</span>
             </div>
-          </div>
+            <span className="text-[10px] font-medium opacity-85">10x Leverage</span>
+          </button>
+        </div>
 
-          {/* SUMMARY BOX */}
-          <div className="bg-[#0e1017] border border-[#1e2230] rounded-xl p-2.5 flex items-center justify-between text-[11px] font-mono">
-            <span className="text-gray-400">Position Size: <b className="text-white">${notional.toFixed(2)}</b></span>
-            <span className="text-emerald-400">Target: <b>+$10.00</b></span>
-            <span className="text-rose-400">Risk: <b>-$2.00</b></span>
-          </div>
+        <div className="text-center text-[10px] text-gray-500 mt-2.5 font-mono">
+          ⚡ 1-Click Reverse Order automatically executed on Binance Futures
+        </div>
 
-          {/* ACTIONS */}
-          <div className="flex gap-2 pt-2">
-            <button
-              type="button"
-              onClick={onClose}
-              className="flex-1 py-2.5 rounded-xl border border-[#252a3b] text-gray-400 font-semibold hover:text-white hover:bg-[#181a24] transition"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={submitting}
-              className="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-emerald-500 text-white font-bold hover:brightness-110 shadow-lg shadow-blue-600/25 transition disabled:opacity-50"
-            >
-              {submitting ? 'Transmitting...' : 'Confirm & Transmit Order'}
-            </button>
-          </div>
-        </form>
       </div>
     </div>
   );
