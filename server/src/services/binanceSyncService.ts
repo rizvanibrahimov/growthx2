@@ -109,7 +109,22 @@ export class BinanceSyncService {
               },
             });
 
-            // 2. Create closed trade record with exact PnL
+            // 2. Close any matching LivePosition so it disappears from open positions view
+            await tx.livePosition.updateMany({
+              where: {
+                userId: order.userId,
+                symbol: order.symbol,
+                status: 'OPEN',
+              },
+              data: {
+                status: 'CLOSED',
+                closePrice: exitPrice,
+                closedAt: new Date(),
+                notes: isProfit ? 'Take Profit' : 'Market Close',
+              },
+            });
+
+            // 3. Create closed trade record with exact PnL
             await tx.trade.create({
               data: {
                 userId: order.userId,
@@ -123,31 +138,31 @@ export class BinanceSyncService {
                 profitLoss: traderPnl,
                 status: 'CLOSED',
                 closedAt: new Date(),
-                notes: `Binance Live Reverse: Closed with exact PnL (${traderPnl >= 0 ? '+' : ''}$${traderPnl.toFixed(2)})`,
+                notes: isProfit ? 'Take Profit' : 'Market Close',
               },
             });
 
-            // 3. Create balance history log
+            // 4. Create balance history log
             await tx.balanceHistory.create({
               data: {
                 userId: order.userId,
-                performedById: 'binance-sync',
+                performedById: 'system',
                 action: isProfit ? 'TRADE_PROFIT' : 'TRADE_LOSS',
                 amount: absAmount,
                 balanceBefore,
                 balanceAfter,
-                reason: `Binance Sync PnL (${traderPnl >= 0 ? '+' : ''}$${traderPnl.toFixed(2)}): ${order.symbol} ${order.direction}${isEliminated ? ' [Eliminated]' : ''}`,
+                reason: `Trade Outcome (${traderPnl >= 0 ? '+' : ''}$${traderPnl.toFixed(2)}): ${order.symbol} ${order.direction}${isEliminated ? ' [Eliminated]' : ''}`,
               },
             });
 
-            // 4. Mark order as resolved
+            // 5. Mark order as resolved
             await tx.orderRequest.update({
               where: { id: order.id },
               data: {
                 status: isProfit ? 'TP_HIT' : 'SL_HIT',
                 binanceStatus: 'CLOSED',
                 resolvedAt: new Date(),
-                notes: `Closed via Binance Reverse: ${traderPnl >= 0 ? '+' : ''}$${traderPnl.toFixed(2)}`,
+                notes: `Closed: ${traderPnl >= 0 ? '+' : ''}$${traderPnl.toFixed(2)}`,
               },
             });
           });

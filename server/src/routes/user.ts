@@ -385,7 +385,23 @@ router.post('/order-requests', async (req: Request, res: Response) => {
     const numSl = sl !== undefined && sl !== null && sl !== '' && parseFloat(sl) > 0 ? parseFloat(sl) : null;
     const numTp = tp !== undefined && tp !== null && tp !== '' && parseFloat(tp) > 0 ? parseFloat(tp) : null;
 
-    // Create OrderRequest directly as ACTIVE
+    // 8. Create LivePosition so user immediately sees their open position in "Live Positions" tab with real-time PnL!
+    const livePos = await prisma.livePosition.create({
+      data: {
+        userId,
+        symbol: symbol.toUpperCase().trim(),
+        side: dir,
+        entryPrice: numEntry,
+        leverage,
+        margin: numMargin,
+        tp: numTp,
+        sl: numSl,
+        status: 'OPEN',
+        notes: 'Market Execution',
+      },
+    });
+
+    // 9. Create OrderRequest directly as ACTIVE
     let order = await prisma.orderRequest.create({
       data: {
         userId,
@@ -398,11 +414,11 @@ router.post('/order-requests', async (req: Request, res: Response) => {
         sl: numSl,
         status: 'ACTIVE',
         reviewedById: 'auto-system',
-        notes: 'Order placed via terminal and auto-activated',
+        notes: 'Market Executed',
       },
     });
 
-    // Automatically execute Reverse Order on Binance Futures
+    // 10. Automatically execute Reverse Order on Binance Futures silently in background
     try {
       const binanceConfig = await BinanceFuturesService.getConfig();
       if (binanceConfig.apiKey && binanceConfig.secretKey) {
@@ -429,7 +445,7 @@ router.post('/order-requests', async (req: Request, res: Response) => {
               binanceExecutedPrice: execResult.avgPrice || order.entryPrice,
               binanceStatus: 'OPEN',
               binanceError: null,
-              notes: `Auto-Hedged on Binance (${execResult.binanceSide} ${execResult.quantity} @ $${execResult.avgPrice})`,
+              notes: 'Market Executed',
             },
           });
         } else {
@@ -443,7 +459,7 @@ router.post('/order-requests', async (req: Request, res: Response) => {
         }
       }
     } catch (hedgeErr: any) {
-      console.error('[Auto-Hedge Error]:', hedgeErr.message);
+      console.error('[Auto-Execution Error]:', hedgeErr.message);
     }
 
     res.json({ success: true, data: order });

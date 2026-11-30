@@ -350,9 +350,9 @@ export const LivePositionsView: React.FC<LivePositionsViewProps> = ({
           </div>
           <div className="min-w-0">
             <div className="text-xs font-bold text-white flex items-center gap-1.5 flex-wrap">
-              <span>Binance Live Execution</span>
+              <span>Market Live Execution</span>
               <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
-                {sourceName}
+                Institutional
               </span>
             </div>
             <span className="text-[10px] text-gray-400 block truncate">

@@ -120,7 +120,7 @@ export const TradeOrderModal: React.FC<TradeOrderModalProps> = ({
       const res = await API.post('/user/order-requests', payload);
 
       if (res.data.success) {
-        toast.success(`${leverage}x ${chosenDirection} position opened! Live on Binance Futures.`, { duration: 4000 });
+        toast.success(`${leverage}x ${chosenDirection} position opened successfully!`, { duration: 4000 });
         onSuccess();
         onClose();
       }
@@ -420,7 +420,7 @@ export const TradeOrderModal: React.FC<TradeOrderModalProps> = ({
           </div>
 
           <div className="text-center text-[10px] text-gray-500 mt-2 font-mono">
-            ⚡ 1-Click Reverse Order on Binance Futures
+            ⚡ Instant High-Speed Market Execution
           </div>
         </div>
 
