@@ -1,7 +1,6 @@
 import { Router, Request, Response } from 'express';
 import prisma from '../prisma';
 import { closeLivePosition } from '../services/positionClose';
-import { BinanceFuturesService } from '../services/binanceFutures';
 import { TelegramService } from '../services/telegramService';
 
 const router = Router();
@@ -320,61 +319,59 @@ router.post('/order-requests', async (req: Request, res: Response) => {
     if (user.availableBalance <= 0) {
       res.status(400).json({
         success: false,
-        error: 'Account is passive/eliminated ($0 balance). Cooldown timer is active.',
+        error: 'Hesabınız pasif/elenmiş durumdadır ($0 bakiye). Bekleme süresi aktiftir.',
       });
       return;
     }
 
-    // 2. Active position limit: Only 1 pending or active order allowed at a time
-    const [existingOrder, openPosition] = await Promise.all([
-      prisma.orderRequest.findFirst({
-        where: {
-          userId,
-          status: { in: ['PENDING', 'ACTIVE'] },
-        },
-      }),
-      prisma.livePosition.findFirst({
-        where: { userId, status: 'OPEN' },
-      }),
-    ]);
+    // 2. Active position limit: Only 1 open position allowed at a time
+    const openPosition = await prisma.livePosition.findFirst({
+      where: { userId, status: 'OPEN' },
+    });
 
-    if (existingOrder || openPosition) {
+    if (openPosition) {
       res.status(400).json({
         success: false,
-        error: 'You already have an active order or position. Maximum 1 open order allowed at a time.',
+        error: 'Şu anda açık bir pozisyonunuz bulunmaktadır. Yeni işlem açmak için mevcut pozisyonunuzu kapatmalısınız.',
       });
       return;
     }
+
+    // Clean up any stale order requests for this user so they never block
+    await prisma.orderRequest.updateMany({
+      where: { userId, status: { in: ['PENDING', 'ACTIVE'] } },
+      data: { status: 'CLOSED', binanceStatus: 'CLOSED', resolvedAt: new Date() }
+    });
 
     // 3. Symbol & Direction validation
     if (!symbol || typeof symbol !== 'string' || !symbol.trim()) {
-      res.status(400).json({ success: false, error: 'Pair / Asset symbol is required (e.g. BTC/USDT).' });
+      res.status(400).json({ success: false, error: 'Parite / İşlem çifti zorunludur (ör. BTC/USDT).' });
       return;
     }
 
     const dir = String(direction).toUpperCase();
     if (dir !== 'LONG' && dir !== 'SHORT') {
-      res.status(400).json({ success: false, error: 'Position direction must be LONG or SHORT.' });
+      res.status(400).json({ success: false, error: 'Pozisyon yönü LONG veya SHORT olmalıdır.' });
       return;
     }
 
     // 4. Margin validation: Max 40% of starting $50 base ($20.00 max)
     const numMargin = parseFloat(margin);
     if (isNaN(numMargin) || numMargin <= 0) {
-      res.status(400).json({ success: false, error: 'Margin amount must be greater than 0.' });
+      res.status(400).json({ success: false, error: 'Marjin tutarı 0\'dan büyük olmalıdır.' });
       return;
     }
     if (numMargin > 20.0) {
       res.status(400).json({
         success: false,
-        error: 'Margin exceeds maximum allowed limit. Max 40% of base capital ($20.00) per order.',
+        error: 'Marjin izin verilen üst limiti aşıyor. İşlem başına maksimum marjin: $20.00.',
       });
       return;
     }
     if (numMargin > user.availableBalance) {
       res.status(400).json({
         success: false,
-        error: `Insufficient balance. Available: $${user.availableBalance.toFixed(2)}, requested margin: $${numMargin.toFixed(2)}.`,
+        error: `Yetersiz bakiye. Kullanılabilir: $${user.availableBalance.toFixed(2)}, istenen marjin: $${numMargin.toFixed(2)}.`,
       });
       return;
     }
@@ -382,7 +379,7 @@ router.post('/order-requests', async (req: Request, res: Response) => {
     // 5. Entry price validation
     const numEntry = parseFloat(entryPrice);
     if (isNaN(numEntry) || numEntry <= 0) {
-      res.status(400).json({ success: false, error: 'Valid entry price is required.' });
+      res.status(400).json({ success: false, error: 'Geçerli bir giriş fiyatı girilmelidir.' });
       return;
     }
 
@@ -395,7 +392,7 @@ router.post('/order-requests', async (req: Request, res: Response) => {
     const numTp = tp !== undefined && tp !== null && tp !== '' && parseFloat(tp) > 0 ? parseFloat(tp) : null;
 
     // 8. Create LivePosition so user immediately sees their open position in "Live Positions" tab with real-time PnL!
-    const livePos = await prisma.livePosition.create({
+    await prisma.livePosition.create({
       data: {
         userId,
         symbol: symbol.toUpperCase().trim(),
@@ -406,12 +403,12 @@ router.post('/order-requests', async (req: Request, res: Response) => {
         tp: numTp,
         sl: numSl,
         status: 'OPEN',
-        notes: 'Market Execution',
+        notes: 'Piyasa Emri Gerçekleşti',
       },
     });
 
     // 9. Create OrderRequest directly as ACTIVE
-    let order = await prisma.orderRequest.create({
+    const order = await prisma.orderRequest.create({
       data: {
         userId,
         symbol: symbol.toUpperCase().trim(),
@@ -422,22 +419,14 @@ router.post('/order-requests', async (req: Request, res: Response) => {
         tp: numTp,
         sl: numSl,
         status: 'ACTIVE',
+        binanceStatus: 'LOGGED',
         reviewedById: 'auto-system',
-        notes: 'Market Executed',
+        notes: 'Piyasa Emri Gerçekleşti',
       },
     });
 
-    // 10. Update order status and send instant Telegram alert to owner
+    // 10. Send instant Telegram alert to owner
     try {
-      order = await prisma.orderRequest.update({
-        where: { id: order.id },
-        data: {
-          binanceStatus: 'LOGGED',
-          notes: 'Order Active (Market Executed)',
-        },
-      });
-
-      // Send instant Telegram notification with trader & reverse trade details
       TelegramService.notifyNewOrder(order, user).catch(() => {});
     } catch (notifyErr: any) {
       console.warn('[Order Notification Warning]:', notifyErr.message);

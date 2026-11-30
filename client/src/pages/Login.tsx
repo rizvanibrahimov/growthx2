@@ -29,7 +29,7 @@ export const Login: React.FC = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!email || !password) {
-      toast.error('Please enter your email and password');
+      toast.error('Lütfen e-posta ve şifrenizi girin');
       return;
     }
 
@@ -46,7 +46,7 @@ export const Login: React.FC = () => {
 
         const { token, role, name } = res.data.data;
         login(token, role, name);
-        toast.success(`Welcome back, ${name}`);
+        toast.success(`Tekrar hoş geldiniz, ${name}`);
         if (role === 'admin') {
           navigate('/admin');
         } else {
@@ -54,7 +54,7 @@ export const Login: React.FC = () => {
         }
       }
     } catch (err: any) {
-      toast.error(err.response?.data?.error || 'Authentication failed');
+      toast.error(err.response?.data?.error || 'Giriş başarısız oldu');
     } finally {
       setLoading(false);
     }
@@ -71,19 +71,19 @@ export const Login: React.FC = () => {
               X
             </span>
           </h1>
-          <p className="text-[11px] sm:text-xs text-gray-400 mt-1">Private Execution & Capital Growth Portal</p>
+          <p className="text-[11px] sm:text-xs text-gray-400 mt-1">Özel Yatırım & Sermaye Büyütme Platformu</p>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
             <label className="text-xs font-semibold text-gray-400 uppercase tracking-wider block mb-1.5">
-              Email Address
+              E-Posta Adresi
             </label>
             <div className="relative">
               <Mail className="w-5 h-5 text-gray-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
                 type="email"
-                placeholder="name@example.com"
+                placeholder="ornek@email.com"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 className="w-full bg-[#0a0b0f] border border-[#1e2030] rounded-xl pl-11 pr-4 py-3 text-sm text-white focus:outline-none focus:border-blue-500 transition"
@@ -93,7 +93,7 @@ export const Login: React.FC = () => {
 
           <div>
             <label className="text-xs font-semibold text-gray-400 uppercase tracking-wider block mb-1.5">
-              Password
+              Şifre
             </label>
             <div className="relative">
               <Lock className="w-5 h-5 text-gray-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
@@ -116,7 +116,7 @@ export const Login: React.FC = () => {
                 onChange={(e) => setRememberMe(e.target.checked)}
                 className="w-4 h-4 rounded bg-[#0a0b0f] border border-[#2a2e45] text-blue-600 focus:ring-0 focus:ring-offset-0 cursor-pointer accent-blue-600"
               />
-              <span className="text-gray-300">Remember Me (Save credentials)</span>
+              <span className="text-gray-300">Beni Hatırla (Bilgileri kaydet)</span>
             </label>
           </div>
 
@@ -125,17 +125,17 @@ export const Login: React.FC = () => {
             disabled={loading}
             className="w-full bg-blue-600 hover:bg-blue-500 text-white font-semibold py-3.5 rounded-xl transition flex items-center justify-center gap-2 shadow-lg shadow-blue-600/30 disabled:opacity-50 mt-2"
           >
-            {loading ? 'Authenticating...' : 'Sign In'}
+            {loading ? 'Giriş yapılıyor...' : 'Giriş Yap'}
             <ArrowRight className="w-4 h-4" />
           </button>
         </form>
 
         <div className="mt-5 pt-4 border-t border-[#1e2030] text-center">
           <p className="text-xs text-gray-400">
-            Don't have an account yet?{' '}
+            Henüz bir hesabınız yok mu?{' '}
             <Link to="/register" className="text-emerald-400 hover:underline font-semibold inline-flex items-center gap-1">
               <UserPlus className="w-3.5 h-3.5" />
-              Register Account
+              Kayıt Ol
             </Link>
           </p>
         </div>

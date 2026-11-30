@@ -26,7 +26,7 @@ export const Navbar: React.FC = () => {
               </span>
             </div>
             <span className="text-[10px] text-gray-400 block mt-0.5">
-              {role === 'admin' ? 'Master Terminal' : 'Private Trading Desk'}
+              {role === 'admin' ? 'Yönetici Terminali' : 'Özel Yatırımcı Masası'}
             </span>
           </div>
         </div>
@@ -40,13 +40,13 @@ export const Navbar: React.FC = () => {
             )}
             <span className="font-medium text-gray-200 max-w-[100px] truncate">{name}</span>
             <span className="text-[9px] uppercase font-bold px-1 py-0.2 rounded bg-[#1e2030] text-gray-400">
-              {role === 'admin' ? 'ADMIN' : 'USER'}
+              {role === 'admin' ? 'YÖNETİCİ' : 'YATIRIMCI'}
             </span>
           </div>
 
           <button
             onClick={handleLogout}
-            title="Sign Out"
+            title="Çıkış Yap"
             className="text-gray-400 hover:text-rose-400 p-1.5 rounded-xl hover:bg-[#1a1c27] transition"
           >
             <LogOut className="w-4 h-4" />
