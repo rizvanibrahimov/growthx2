@@ -1176,18 +1176,17 @@ router.post('/telegram-settings', async (req: Request, res: Response) => {
 // POST /api/admin/telegram-test — Test Telegram alert
 router.post('/telegram-test', async (req: Request, res: Response) => {
   try {
+    const { botToken, chatId } = req.body || {};
     const { TelegramService } = require('../services/telegramService');
-    const success = await TelegramService.sendMessage(
-      '🔔 <b>GrowthX Telegram Bildiriş Sistemi Uğurla Qoşuldu!</b>\n\nArtıq hər yeni ticarət əməliyyatı və çıxarış tələbi bu çatda dərhal görünəcək.'
-    );
+    const result = await TelegramService.testMessage(botToken, chatId);
 
-    if (success) {
-      res.json({ success: true, message: 'Test message sent successfully to Telegram!' });
+    if (result.success) {
+      res.json({ success: true, message: 'Test bildirimi Telegram\'a başarıyla gönderildi!' });
     } else {
-      res.status(400).json({ success: false, error: 'Failed to send message. Please check your Bot Token and Chat ID.' });
+      res.status(400).json({ success: false, error: result.error });
     }
   } catch (error: any) {
-    res.status(500).json({ success: false, error: error.message || 'Telegram test failed' });
+    res.status(500).json({ success: false, error: error.message || 'Telegram testi başarısız oldu' });
   }
 });
 

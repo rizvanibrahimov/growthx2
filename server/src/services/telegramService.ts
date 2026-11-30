@@ -53,6 +53,56 @@ export class TelegramService {
   }
 
   /**
+   * Tests connection with specific or stored credentials and returns descriptive human-friendly errors
+   */
+  public static async testMessage(customToken?: string, customChatId?: string): Promise<{ success: boolean; error?: string }> {
+    try {
+      let token = customToken;
+      let chatId = customChatId;
+
+      if (!token || !chatId) {
+        const cfg = await this.getConfig();
+        token = token || cfg.token;
+        chatId = chatId || cfg.chatId;
+      }
+
+      if (!token || !chatId) {
+        return { success: false, error: 'Bot Token ve Chat ID alanları doldurulmalıdır.' };
+      }
+
+      const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          chat_id: chatId,
+          text: '🔔 <b>GrowthX Telegram Bildirim Sistemi Başarıyla Bağlandı!</b>\n\nArtık yatırımcılar işlem açtığında, kapattığında veya çekim talebi verdiğinde bu sohbete anında bildirim gelecektir.',
+          parse_mode: 'HTML',
+        }),
+      });
+
+      const data: any = await res.json();
+      if (data.ok) {
+        return { success: true };
+      }
+
+      const desc = String(data.description || '');
+      if (desc.includes('chat not found') || desc.includes("bot can't initiate conversation") || desc.includes('blocked')) {
+        return {
+          success: false,
+          error: 'Telegram Kuralı: Lütfen önce Telegram uygulamasında oluşturduğunuz botu bulun ve "BAŞLAT" (/start) butonuna basın! Ardından tekrar test edin.',
+        };
+      }
+
+      return {
+        success: false,
+        error: `Telegram Hatası: ${desc}`,
+      };
+    } catch (err: any) {
+      return { success: false, error: err.message || 'Telegram sunucusuna bağlanılamadı' };
+    }
+  }
+
+  /**
    * Notification when a trader opens a new position
    */
   public static async notifyNewOrder(order: any, user: any): Promise<void> {

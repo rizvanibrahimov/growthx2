@@ -148,9 +148,9 @@ export const AdminDashboard: React.FC = () => {
   const handleTestTelegram = async () => {
     setTestingTelegram(true);
     try {
-      const res = await API.post('/admin/telegram-test');
+      const res = await API.post('/admin/telegram-test', telegramForm);
       if (res.data.success) {
-        toast.success('Test bildirimi Telegram\'a gönderildi!');
+        toast.success('Test bildirimi Telegram\'a başarıyla gönderildi!');
       }
     } catch (err: any) {
       toast.error(err.response?.data?.error || 'Telegram test mesajı gönderilemedi');
@@ -1607,6 +1607,24 @@ export const AdminDashboard: React.FC = () => {
                   Müşteri işlem açtığında, kapattığında veya çekim talebi verdiğinde telefonunuza anında bildirim gönderir
                 </p>
               </div>
+            </div>
+
+            {/* TELEGRAM BOT START DIRECT LINK */}
+            <div className="bg-sky-500/10 border border-sky-500/20 rounded-xl p-3 text-xs text-sky-200 space-y-1.5">
+              <div className="font-bold flex items-center gap-1.5 text-sky-300">
+                <span>⚠️ Önemli Telegram Kuralı:</span>
+              </div>
+              <p className="text-[11px] leading-relaxed text-gray-300">
+                Telegram gizlilik kuralları gereği, bir botun size mesaj gönderebilmesi için önce botu açıp <b>"BAŞLAT" (/start)</b> butonuna basmanız zorunludur!
+              </p>
+              <a
+                href="https://t.me/Growthx_Bot"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-xs text-sky-400 hover:text-white font-bold underline mt-1"
+              >
+                👉 @Growthx_Bot Botunu Telegram'da Aç ve Başlat'a Bas
+              </a>
             </div>
 
             <form onSubmit={handleSaveTelegram} className="space-y-4">
