@@ -1,5 +1,6 @@
 {
   "version": 2,
+  "regions": ["dub1"],
   "installCommand": "npm install",
   "buildCommand": "cd client && npm install && npm run build",
   "outputDirectory": "client/dist",
@@ -10,6 +11,7 @@
   ],
   "functions": {
     "api/index.ts": {
+      "regions": ["dub1"],
       "includeFiles": "server/prisma/**"
     }
   }
