@@ -35,7 +35,7 @@ export const TradeOrderModal: React.FC<TradeOrderModalProps> = ({
 }) => {
   const [symbol, setSymbol] = useState('SOLUSDT');
   const [leverage, setLeverage] = useState(10); // Manual selectable up to 20x
-  const [margin, setMargin] = useState('20');
+  const [margin, setMargin] = useState(() => (availableBalance > 0 ? (availableBalance * 0.05).toFixed(2) : '2.50'));
   const [entryPrice, setEntryPrice] = useState('');
   const [orderType, setOrderType] = useState<'MARKET' | 'LIMIT'>('MARKET');
   
@@ -51,20 +51,25 @@ export const TradeOrderModal: React.FC<TradeOrderModalProps> = ({
   const { prices, fetchPriceOnce } = useBinancePrices([activeSymbol]);
   const currentMarkPrice = prices[activeSymbol];
 
-  const m = parseFloat(margin) || 20;
+  const m = parseFloat(margin) || (availableBalance > 0 ? availableBalance * 0.05 : 2.5);
   const notional = m * leverage;
 
-  // Auto-fetch price when modal opens or symbol changes
+  // Auto-set margin and fetch price when modal opens or symbol changes
   useEffect(() => {
-    if (isOpen && activeSymbol && activeSymbol.length >= 5) {
-      setFetchingPrice(true);
-      fetchPriceOnce(activeSymbol)
-        .then((p) => {
-          if (p) setEntryPrice(p.toString());
-        })
-        .finally(() => setFetchingPrice(false));
+    if (isOpen) {
+      if (availableBalance > 0 && (!margin || parseFloat(margin) > availableBalance * 0.20)) {
+        setMargin((availableBalance * 0.05).toFixed(2));
+      }
+      if (activeSymbol && activeSymbol.length >= 5) {
+        setFetchingPrice(true);
+        fetchPriceOnce(activeSymbol)
+          .then((p) => {
+            if (p) setEntryPrice(p.toString());
+          })
+          .finally(() => setFetchingPrice(false));
+      }
     }
-  }, [isOpen, activeSymbol]);
+  }, [isOpen, activeSymbol, availableBalance]);
 
   // Handle typing any custom coin name
   const handleSymbolInputChange = (rawInput: string) => {
@@ -102,7 +107,7 @@ export const TradeOrderModal: React.FC<TradeOrderModalProps> = ({
     }
 
     if (!priceToUse || priceToUse <= 0) {
-      toast.error(`${activeSymbol} için canlı fiyat alınamadı. Pariteyi kontrol edin veya fiyatı manuel girin.`);
+      toast.error(`Could not fetch live price for ${activeSymbol}. Please enter entry price manually.`);
       return;
     }
 
@@ -114,8 +119,9 @@ export const TradeOrderModal: React.FC<TradeOrderModalProps> = ({
       toast.error('Minimum position size (Margin x Leverage) must be at least $5.00');
       return;
     }
-    if (m > 20) {
-      toast.error('Maximum margin limit is $20.00 (40% rule)');
+    const maxAccountMargin = Number((availableBalance * 0.20).toFixed(2));
+    if (m > maxAccountMargin) {
+      toast.error(`Maximum margin per order cannot exceed 20% of your balance ($${maxAccountMargin.toFixed(2)} max)`);
       return;
     }
     if (m > availableBalance) {
@@ -348,7 +354,7 @@ export const TradeOrderModal: React.FC<TradeOrderModalProps> = ({
           {/* MARGIN INPUT + PRESETS */}
           <div>
             <div className="flex items-center justify-between mb-1">
-              <label className="text-[11px] font-semibold text-gray-400">Margin Amount</label>
+              <label className="text-[11px] font-semibold text-gray-400">Margin Amount (Max 20% of Balance)</label>
               <span className="text-[10px] text-gray-400 font-mono">
                 Balance: <strong className="text-white">${availableBalance.toFixed(2)}</strong>
               </span>
@@ -358,10 +364,10 @@ export const TradeOrderModal: React.FC<TradeOrderModalProps> = ({
               <input
                 type="number"
                 step="any"
-                max="20"
+                max={(availableBalance * 0.20).toFixed(2)}
                 value={margin}
                 onChange={(e) => setMargin(e.target.value)}
-                placeholder="20.00"
+                placeholder={(availableBalance * 0.05).toFixed(2)}
                 className="w-full bg-[#121418] border border-[#2b313a] rounded-xl px-3 py-2 text-white font-mono text-xs focus:outline-none focus:border-[#F0B90B]"
               />
               <span className="absolute right-3 top-2 text-xs text-gray-500 font-bold font-mono">
@@ -369,20 +375,25 @@ export const TradeOrderModal: React.FC<TradeOrderModalProps> = ({
               </span>
             </div>
 
-            {/* PRESET CHIPS */}
+            {/* PRESET CHIPS (%5, %10, %15, %20 Max) */}
             <div className="grid grid-cols-4 gap-1.5 mt-1.5">
-              {[5, 10, 15, 20].map((amt) => (
+              {[
+                { label: '5%', val: (availableBalance * 0.05).toFixed(2) },
+                { label: '10%', val: (availableBalance * 0.10).toFixed(2) },
+                { label: '15%', val: (availableBalance * 0.15).toFixed(2) },
+                { label: '20% (Max)', val: (availableBalance * 0.20).toFixed(2) },
+              ].map((chip) => (
                 <button
-                  key={amt}
+                  key={chip.label}
                   type="button"
-                  onClick={() => setMargin(amt.toString())}
+                  onClick={() => setMargin(chip.val)}
                   className={`py-1 rounded-lg text-[10px] font-bold font-mono transition border ${
-                    margin === amt.toString()
+                    margin === chip.val
                       ? 'bg-[#F0B90B]/20 text-[#F0B90B] border-[#F0B90B]/50'
                       : 'bg-[#20252e] text-gray-400 border-[#2b313a] hover:text-white'
                   }`}
                 >
-                  ${amt} {amt === 20 ? '(Maks)' : ''}
+                  {chip.label} (${chip.val})
                 </button>
               ))}
             </div>
@@ -390,7 +401,7 @@ export const TradeOrderModal: React.FC<TradeOrderModalProps> = ({
 
           {/* NOTIONAL / POSITION SUMMARY */}
           <div className="bg-[#121418] border border-[#2b313a] rounded-xl p-2.5 text-[11px] font-mono flex items-center justify-between">
-            <span className="text-gray-400">Toplam Pozisyon Hacmi:</span>
+            <span className="text-gray-400">Total Position Notional:</span>
             <span className="text-white font-bold">${notional.toFixed(2)} USDT ({leverage}x)</span>
           </div>
 

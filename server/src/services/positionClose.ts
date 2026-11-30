@@ -101,17 +101,19 @@ export async function closeLivePosition(id: string, closePrice?: number | null, 
         },
       });
 
-      // 6. Close associated order requests for this user
+      // 6. Close associated order requests for this position
       await tx.orderRequest.updateMany({
         where: {
           userId: position.userId,
+          symbol: position.symbol,
+          direction: position.side,
           status: { in: ['PENDING', 'ACTIVE'] },
         },
         data: {
           status: isProfit ? 'TP_HIT' : 'SL_HIT',
           binanceStatus: 'CLOSED',
           resolvedAt: new Date(),
-          notes: `Kapandı (${pnl >= 0 ? '+' : ''}$${pnl.toFixed(2)})`,
+          notes: `Closed (${pnl >= 0 ? '+' : ''}$${pnl.toFixed(2)})`,
         },
       });
 

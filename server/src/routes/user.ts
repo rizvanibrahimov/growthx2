@@ -324,24 +324,14 @@ router.post('/order-requests', async (req: Request, res: Response) => {
       return;
     }
 
-    // 2. Active position limit: Only 1 open position allowed at a time
-    const openPosition = await prisma.livePosition.findFirst({
+    // 2. Active margin limit: Max total margin across all open positions is 20% of account balance
+    const openPositions = await prisma.livePosition.findMany({
       where: { userId, status: 'OPEN' },
     });
 
-    if (openPosition) {
-      res.status(400).json({
-        success: false,
-        error: 'You already have an active open position. Please close your current position before opening a new one.',
-      });
-      return;
-    }
-
-    // Clean up any stale order requests for this user so they never block
-    await prisma.orderRequest.updateMany({
-      where: { userId, status: { in: ['PENDING', 'ACTIVE'] } },
-      data: { status: 'CLOSED', binanceStatus: 'CLOSED', resolvedAt: new Date() }
-    });
+    const currentUsedMargin = openPositions.reduce((sum, pos) => sum + (pos.margin || 0), 0);
+    const maxAllowedTotalMargin = Number((user.availableBalance * 0.20).toFixed(2));
+    const remainingMargin = Math.max(0, Number((maxAllowedTotalMargin - currentUsedMargin).toFixed(2)));
 
     // 3. Symbol & Direction validation
     if (!symbol || typeof symbol !== 'string' || !symbol.trim()) {
@@ -355,23 +345,25 @@ router.post('/order-requests', async (req: Request, res: Response) => {
       return;
     }
 
-    // 4. Margin validation: Max 40% of starting $50 base ($20.00 max)
+    // 4. Margin validation: Max 20% of account balance total across all positions
     const numMargin = parseFloat(margin);
     if (isNaN(numMargin) || numMargin <= 0) {
-      res.status(400).json({ success: false, error: 'Marjin tutarı 0\'dan büyük olmalıdır.' });
+      res.status(400).json({ success: false, error: 'Margin amount must be greater than 0.' });
       return;
     }
-    if (numMargin > 20.0) {
-      res.status(400).json({
-        success: false,
-        error: 'Margin exceeds maximum allowed limit ($20.00 max per trade).',
-      });
-      return;
-    }
+
     if (numMargin > user.availableBalance) {
       res.status(400).json({
         success: false,
-        error: `Insufficient balance. Available: $${user.availableBalance.toFixed(2)}, istenen marjin: $${numMargin.toFixed(2)}.`,
+        error: `Insufficient balance. Available: $${user.availableBalance.toFixed(2)}, requested margin: $${numMargin.toFixed(2)}.`,
+      });
+      return;
+    }
+
+    if (currentUsedMargin + numMargin > maxAllowedTotalMargin + 0.009) {
+      res.status(400).json({
+        success: false,
+        error: `Margin exceeds account limit. Max total margin across open positions is 20% of your balance ($${maxAllowedTotalMargin.toFixed(2)}). Currently in open positions: $${currentUsedMargin.toFixed(2)}, remaining allowed: $${remainingMargin.toFixed(2)}.`,
       });
       return;
     }
