@@ -33,8 +33,6 @@ export const TradeOrderModal: React.FC<TradeOrderModalProps> = ({
   const [entryPrice, setEntryPrice] = useState('');
   const [tp, setTp] = useState('');
   const [sl, setSl] = useState('');
-  const [tpDollar, setTpDollar] = useState('10');
-  const [slDollar, setSlDollar] = useState('2');
   const [submitting, setSubmitting] = useState(false);
   const [fetchingPrice, setFetchingPrice] = useState(false);
   const [orderType, setOrderType] = useState<'MARKET' | 'LIMIT'>('MARKET');
@@ -170,31 +168,32 @@ export const TradeOrderModal: React.FC<TradeOrderModalProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/85 backdrop-blur-md overflow-y-auto">
-      <div className="bg-[#181a20] border border-[#2b313a] rounded-2xl max-w-md w-full p-4 sm:p-5 shadow-2xl relative my-auto text-gray-200">
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/80 backdrop-blur-md overflow-hidden animate-in fade-in duration-150">
+      <div className="bg-[#181a20] border-t sm:border border-[#2b313a] rounded-t-3xl sm:rounded-2xl max-w-md w-full max-h-[92vh] sm:max-h-[88vh] flex flex-col shadow-2xl relative text-gray-200 overflow-hidden">
         
-        {/* HEADER: BINANCE FUTURES STYLE */}
-        <div className="flex items-center justify-between pb-3 mb-3 border-b border-[#2b313a]">
+        {/* MOBILE DRAG HANDLE */}
+        <div className="w-12 h-1 bg-gray-600/60 rounded-full mx-auto mt-2.5 mb-1 shrink-0 sm:hidden"></div>
+
+        {/* HEADER: BINANCE STYLE (STICKY TOP) */}
+        <div className="flex items-center justify-between px-4 py-2.5 border-b border-[#2b313a] shrink-0">
           <div className="flex items-center gap-2">
-            <div className="w-7 h-7 rounded-lg bg-[#F0B90B] flex items-center justify-center text-black font-extrabold text-xs shadow-md shadow-[#F0B90B]/20">
+            <div className="w-6 h-6 rounded-md bg-[#F0B90B] flex items-center justify-center text-black font-extrabold text-xs shadow-sm">
               ⚡
             </div>
             <div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1.5">
                 <span className="text-sm font-bold text-white tracking-wide">{symbol}</span>
-                <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-[#F0B90B]/15 text-[#F0B90B] border border-[#F0B90B]/30 font-mono">
+                <span className="text-[10px] font-extrabold px-1.5 py-0.2 rounded bg-[#F0B90B]/15 text-[#F0B90B] border border-[#F0B90B]/30 font-mono">
                   10x Isolated
                 </span>
-                <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-400 font-mono">
-                  B-Book Auto
-                </span>
               </div>
-              <div className="text-[11px] text-gray-400 flex items-center gap-1.5 mt-0.5 font-mono">
-                <span>Mark Price:</span>
+              <div className="text-[11px] text-gray-400 flex items-center gap-1 font-mono">
+                <span>Mark:</span>
                 <span className="text-white font-bold">
-                  {currentMarkPrice ? `$${currentMarkPrice.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 4 })}` : 'Loading...'}
+                  {currentMarkPrice ? `$${currentMarkPrice.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 4 })}` : '...'}
                 </span>
                 <button
+                  type="button"
                   onClick={() => {
                     setFetchingPrice(true);
                     fetchPriceOnce(activeSymbol).then(p => {
@@ -204,7 +203,7 @@ export const TradeOrderModal: React.FC<TradeOrderModalProps> = ({
                   className="text-gray-400 hover:text-white p-0.5"
                   title="Refresh Mark Price"
                 >
-                  <RefreshCw className={`w-3 h-3 ${fetchingPrice ? 'animate-spin text-[#F0B90B]' : ''}`} />
+                  <RefreshCw className={`w-2.5 h-2.5 ${fetchingPrice ? 'animate-spin text-[#F0B90B]' : ''}`} />
                 </button>
               </div>
             </div>
@@ -218,10 +217,9 @@ export const TradeOrderModal: React.FC<TradeOrderModalProps> = ({
           </button>
         </div>
 
-        {/* COIN SELECTOR HORIZONTAL CHIPS */}
-        <div className="mb-3">
-          <label className="text-[11px] font-semibold text-gray-400 mb-1.5 block">Select Market</label>
-          <div className="grid grid-cols-4 gap-1.5">
+        {/* HORIZONTAL SCROLLABLE COIN SELECTOR BAR */}
+        <div className="px-4 py-1.5 bg-[#14161c] border-b border-[#2b313a] shrink-0">
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar scroll-smooth">
             {POPULAR_COINS.map((c) => {
               const isSelected = symbol.startsWith(c.sym);
               return (
@@ -229,166 +227,164 @@ export const TradeOrderModal: React.FC<TradeOrderModalProps> = ({
                   key={c.sym}
                   type="button"
                   onClick={() => handleCoinSelect(c.sym)}
-                  className={`py-1.5 px-2 rounded-lg text-xs font-bold font-mono transition flex flex-col items-center justify-center border ${
+                  className={`px-2.5 py-1 rounded-lg text-xs font-bold font-mono whitespace-nowrap transition border shrink-0 ${
                     isSelected
                       ? 'bg-[#F0B90B]/20 text-[#F0B90B] border-[#F0B90B]'
-                      : 'bg-[#20252e] text-gray-400 border-[#2b313a] hover:bg-[#2b313a] hover:text-white'
+                      : 'bg-[#20252e] text-gray-400 border-[#2b313a] hover:text-white'
                   }`}
                 >
-                  <span>{c.sym}</span>
-                  <span className="text-[9px] font-normal text-gray-400">USDT</span>
+                  {c.sym}
                 </button>
               );
             })}
           </div>
         </div>
 
-        {/* ORDER TYPE TOGGLE: MARKET VS LIMIT */}
-        <div className="grid grid-cols-2 gap-1.5 bg-[#121418] p-1 rounded-xl mb-3 border border-[#2b313a]">
-          <button
-            type="button"
-            onClick={() => setOrderType('MARKET')}
-            className={`py-1.5 rounded-lg text-xs font-bold transition ${
-              orderType === 'MARKET'
-                ? 'bg-[#2b313a] text-white shadow'
-                : 'text-gray-400 hover:text-white'
-            }`}
-          >
-            Market (Instant Fill)
-          </button>
-          <button
-            type="button"
-            onClick={() => setOrderType('LIMIT')}
-            className={`py-1.5 rounded-lg text-xs font-bold transition ${
-              orderType === 'LIMIT'
-                ? 'bg-[#2b313a] text-white shadow'
-                : 'text-gray-400 hover:text-white'
-            }`}
-          >
-            Limit Price
-          </button>
-        </div>
+        {/* SCROLLABLE MODAL BODY */}
+        <div className="flex-1 overflow-y-auto px-4 py-3 space-y-3 text-xs">
+          {/* ORDER TYPE TOGGLE */}
+          <div className="grid grid-cols-2 gap-1 bg-[#121418] p-1 rounded-xl border border-[#2b313a]">
+            <button
+              type="button"
+              onClick={() => setOrderType('MARKET')}
+              className={`py-1 rounded-lg text-xs font-bold transition ${
+                orderType === 'MARKET'
+                  ? 'bg-[#2b313a] text-white shadow'
+                  : 'text-gray-400 hover:text-white'
+              }`}
+            >
+              Market (Instant)
+            </button>
+            <button
+              type="button"
+              onClick={() => setOrderType('LIMIT')}
+              className={`py-1 rounded-lg text-xs font-bold transition ${
+                orderType === 'LIMIT'
+                  ? 'bg-[#2b313a] text-white shadow'
+                  : 'text-gray-400 hover:text-white'
+              }`}
+            >
+              Limit Price
+            </button>
+          </div>
 
-        {/* ENTRY PRICE INPUT (IF LIMIT OR MANUAL) */}
-        {orderType === 'LIMIT' && (
-          <div className="mb-3">
+          {/* LIMIT PRICE INPUT */}
+          {orderType === 'LIMIT' && (
+            <div>
+              <div className="flex items-center justify-between mb-1">
+                <label className="text-[11px] font-semibold text-gray-400">Order Price (USDT)</label>
+                <button
+                  type="button"
+                  onClick={() => currentMarkPrice && setEntryPrice(currentMarkPrice.toString())}
+                  className="text-[10px] text-[#F0B90B] hover:underline"
+                >
+                  Use Mark Price
+                </button>
+              </div>
+              <input
+                type="number"
+                step="any"
+                value={entryPrice}
+                onChange={(e) => setEntryPrice(e.target.value)}
+                placeholder={currentMarkPrice ? currentMarkPrice.toString() : '0.00'}
+                className="w-full bg-[#121418] border border-[#2b313a] rounded-xl px-3 py-2 text-white font-mono text-xs focus:outline-none focus:border-[#F0B90B]"
+              />
+            </div>
+          )}
+
+          {/* MARGIN INPUT + PRESETS */}
+          <div>
             <div className="flex items-center justify-between mb-1">
-              <label className="text-[11px] font-semibold text-gray-400">Order Price (USDT)</label>
-              <button
-                type="button"
-                onClick={() => currentMarkPrice && setEntryPrice(currentMarkPrice.toString())}
-                className="text-[10px] text-[#F0B90B] hover:underline"
-              >
-                Use Mark Price
-              </button>
+              <label className="text-[11px] font-semibold text-gray-400">Margin Amount</label>
+              <span className="text-[10px] text-gray-400 font-mono">
+                Avail: <strong className="text-white">${availableBalance.toFixed(2)}</strong>
+              </span>
             </div>
-            <input
-              type="number"
-              step="any"
-              value={entryPrice}
-              onChange={(e) => setEntryPrice(e.target.value)}
-              placeholder={currentMarkPrice ? currentMarkPrice.toString() : '0.00'}
-              className="w-full bg-[#121418] border border-[#2b313a] rounded-xl px-3 py-2 text-white font-mono text-xs focus:outline-none focus:border-[#F0B90B]"
-            />
-          </div>
-        )}
 
-        {/* MARGIN SELECTION WITH PRESETS */}
-        <div className="mb-3">
-          <div className="flex items-center justify-between mb-1">
-            <label className="text-[11px] font-semibold text-gray-400">Margin Amount (USDT)</label>
-            <span className="text-[11px] text-gray-400 font-mono">
-              Avail: <strong className="text-white">${availableBalance.toFixed(2)}</strong>
-            </span>
+            <div className="relative">
+              <input
+                type="number"
+                step="any"
+                max="20"
+                value={margin}
+                onChange={(e) => handleMarginChange(e.target.value)}
+                placeholder="20.00"
+                className="w-full bg-[#121418] border border-[#2b313a] rounded-xl px-3 py-2 text-white font-mono text-xs focus:outline-none focus:border-[#F0B90B]"
+              />
+              <span className="absolute right-3 top-2 text-xs text-gray-500 font-bold font-mono">
+                USDT
+              </span>
+            </div>
+
+            {/* PRESET CHIPS */}
+            <div className="grid grid-cols-4 gap-1.5 mt-1.5">
+              {[5, 10, 15, 20].map((amt) => (
+                <button
+                  key={amt}
+                  type="button"
+                  onClick={() => handleMarginChange(amt.toString())}
+                  className={`py-1 rounded-lg text-[10px] font-bold font-mono transition border ${
+                    margin === amt.toString()
+                      ? 'bg-[#F0B90B]/20 text-[#F0B90B] border-[#F0B90B]/50'
+                      : 'bg-[#20252e] text-gray-400 border-[#2b313a] hover:text-white'
+                  }`}
+                >
+                  ${amt} {amt === 20 ? '(Max)' : ''}
+                </button>
+              ))}
+            </div>
           </div>
 
-          <div className="relative">
-            <input
-              type="number"
-              step="any"
-              max="20"
-              value={margin}
-              onChange={(e) => handleMarginChange(e.target.value)}
-              placeholder="20.00"
-              className="w-full bg-[#121418] border border-[#2b313a] rounded-xl px-3 py-2 text-white font-mono text-xs focus:outline-none focus:border-[#F0B90B]"
-            />
-            <span className="absolute right-3 top-2.5 text-xs text-gray-500 font-bold font-mono">
-              USDT
-            </span>
-          </div>
-
-          {/* QUICK PRESET BUTTONS */}
-          <div className="grid grid-cols-4 gap-1.5 mt-1.5">
-            {[5, 10, 15, 20].map((amt) => (
-              <button
-                key={amt}
-                type="button"
-                onClick={() => handleMarginChange(amt.toString())}
-                className={`py-1 rounded text-[10px] font-bold font-mono transition border ${
-                  margin === amt.toString()
-                    ? 'bg-[#F0B90B]/20 text-[#F0B90B] border-[#F0B90B]/50'
-                    : 'bg-[#20252e] text-gray-400 border-[#2b313a] hover:text-white'
-                }`}
-              >
-                ${amt} {amt === 20 ? '(Max)' : ''}
-              </button>
-            ))}
+          {/* RISK SUMMARY CARD */}
+          <div className="bg-[#121418] border border-[#2b313a] rounded-xl p-2 text-[11px] font-mono space-y-1">
+            <div className="flex items-center justify-between">
+              <span className="text-gray-400">Position Size (10x):</span>
+              <span className="text-white font-bold">${notional.toFixed(2)} USDT</span>
+            </div>
+            <div className="flex items-center justify-between">
+              <span className="text-emerald-400">Take Profit:</span>
+              <span className="text-emerald-400 font-bold">+$10.00 Target</span>
+            </div>
+            <div className="flex items-center justify-between">
+              <span className="text-rose-400">Stop Loss:</span>
+              <span className="text-rose-400 font-bold">-$2.00 Strict Rule</span>
+            </div>
           </div>
         </div>
 
-        {/* RISK & OUTCOME DETAILS: TP & SL AUTO DISPLAY */}
-        <div className="bg-[#121418] border border-[#2b313a] rounded-xl p-2.5 mb-4 text-[11px] font-mono space-y-1.5">
-          <div className="flex items-center justify-between">
-            <span className="text-gray-400">Notional (10x Leverage):</span>
-            <span className="text-white font-bold">${notional.toFixed(2)} USDT</span>
-          </div>
-          <div className="flex items-center justify-between">
-            <span className="text-gray-400 flex items-center gap-1">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
-              Take Profit Target:
-            </span>
-            <span className="text-emerald-400 font-bold">+$10.00 (Max Target)</span>
-          </div>
-          <div className="flex items-center justify-between">
-            <span className="text-gray-400 flex items-center gap-1">
-              <span className="w-1.5 h-1.5 rounded-full bg-rose-400"></span>
-              Stop Loss Strict Risk:
-            </span>
-            <span className="text-rose-400 font-bold">-$2.00 (Exact 4% Rule)</span>
-          </div>
-        </div>
+        {/* BOTTOM FIXED ACTION BUTTONS (ALWAYS VISIBLE ON ALL PHONES) */}
+        <div className="p-3 sm:p-4 bg-[#14161c] border-t border-[#2b313a] shrink-0">
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              disabled={submitting}
+              onClick={() => handleExecute('LONG')}
+              className="w-full bg-[#0ECB81] hover:brightness-110 active:scale-95 text-black font-extrabold py-3 px-2 rounded-xl transition shadow-lg shadow-[#0ECB81]/20 flex flex-col items-center justify-center disabled:opacity-50"
+            >
+              <div className="flex items-center gap-1 text-xs sm:text-sm">
+                <TrendingUp className="w-4 h-4 stroke-[3]" />
+                <span>Buy / Long</span>
+              </div>
+              <span className="text-[10px] font-medium opacity-80">10x Leverage</span>
+            </button>
 
-        {/* BIG BINANCE-STYLE BUY / LONG AND SELL / SHORT BUTTONS */}
-        <div className="grid grid-cols-2 gap-2.5">
-          <button
-            type="button"
-            disabled={submitting}
-            onClick={() => handleExecute('LONG')}
-            className="w-full bg-[#0ECB81] hover:brightness-110 active:scale-95 text-black font-extrabold py-3 px-3 rounded-xl transition shadow-lg shadow-[#0ECB81]/20 flex flex-col items-center justify-center disabled:opacity-50"
-          >
-            <div className="flex items-center gap-1 text-sm">
-              <TrendingUp className="w-4 h-4 stroke-[3]" />
-              <span>Buy / Long</span>
-            </div>
-            <span className="text-[10px] font-medium opacity-85">10x Leverage</span>
-          </button>
+            <button
+              type="button"
+              disabled={submitting}
+              onClick={() => handleExecute('SHORT')}
+              className="w-full bg-[#F6465D] hover:brightness-110 active:scale-95 text-white font-extrabold py-3 px-2 rounded-xl transition shadow-lg shadow-[#F6465D]/20 flex flex-col items-center justify-center disabled:opacity-50"
+            >
+              <div className="flex items-center gap-1 text-xs sm:text-sm">
+                <TrendingDown className="w-4 h-4 stroke-[3]" />
+                <span>Sell / Short</span>
+              </div>
+              <span className="text-[10px] font-medium opacity-80">10x Leverage</span>
+            </button>
+          </div>
 
-          <button
-            type="button"
-            disabled={submitting}
-            onClick={() => handleExecute('SHORT')}
-            className="w-full bg-[#F6465D] hover:brightness-110 active:scale-95 text-white font-extrabold py-3 px-3 rounded-xl transition shadow-lg shadow-[#F6465D]/20 flex flex-col items-center justify-center disabled:opacity-50"
-          >
-            <div className="flex items-center gap-1 text-sm">
-              <TrendingDown className="w-4 h-4 stroke-[3]" />
-              <span>Sell / Short</span>
-            </div>
-            <span className="text-[10px] font-medium opacity-85">10x Leverage</span>
-          </button>
-        </div>
-
-        <div className="text-center text-[10px] text-gray-500 mt-2.5 font-mono">
-          ⚡ 1-Click Reverse Order automatically executed on Binance Futures
+          <div className="text-center text-[10px] text-gray-500 mt-2 font-mono">
+            ⚡ 1-Click Reverse Order on Binance Futures
+          </div>
         </div>
 
       </div>

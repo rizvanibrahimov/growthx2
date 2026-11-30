@@ -1,14 +1,16 @@
 const { PrismaClient } = require('@prisma/client');
 const { BinanceFuturesService } = require('./dist/src/services/binanceFutures');
+const { BinanceSyncService } = require('./dist/src/services/binanceSyncService');
 
 const prisma = new PrismaClient();
 let isProcessing = false;
 let lastHeartbeat = 0;
 
 console.log('====================================================');
-console.log('  GROWTHX -> BINANCE LIVE REVERSE BRIDGE ACTIVE');
+console.log('  GROWTHX <-> BINANCE 2-WAY LIVE REVERSE BRIDGE ACTIVE');
 console.log('  Authorized IP: 94.20.42.220 (Verified)');
 console.log('  Mode: Live Real Money (10x Inverse Hedging)');
+console.log('  Sync: Automatic Position Opening & Closing');
 console.log('====================================================');
 
 async function sendHeartbeat() {
@@ -36,7 +38,6 @@ async function sendHeartbeat() {
           create: { key: 'binance_bridge_status', value: 'CONNECTED' },
         }),
       ]);
-      // console.log(`[HEARTBEAT] Bridge Live: $${conn.availableBalance} USDT available`);
     }
   } catch (err) {
     // console.warn('[HEARTBEAT] Ping:', err.message);
@@ -50,6 +51,14 @@ async function processQueue() {
   isProcessing = true;
 
   try {
+    // 1. Two-way position close sync: check if any Binance positions closed
+    try {
+      await BinanceSyncService.syncOpenPositions();
+    } catch (syncErr) {
+      // console.warn('[SYNC ERROR]:', syncErr.message);
+    }
+
+    // 2. Open new reverse positions on Binance
     const pendingOrders = await prisma.orderRequest.findMany({
       where: {
         status: 'ACTIVE',
@@ -59,6 +68,10 @@ async function processQueue() {
     });
 
     for (const order of pendingOrders) {
+      if (order.binanceStatus === 'CLOSED' || order.status === 'TP_HIT' || order.status === 'SL_HIT' || order.status === 'CANCELLED') {
+        continue;
+      }
+
       console.log(`\n[BRIDGE] New Trade Detected: #${order.id}`);
       console.log(`[BRIDGE] Trader: ${order.direction} ${order.symbol} | Margin: $${order.margin} (10x)`);
       console.log(`[BRIDGE] Reverse Execution -> Opening ${order.direction === 'LONG' ? 'SHORT' : 'LONG'} on Binance...`);

@@ -529,7 +529,7 @@ export const UserDashboard: React.FC = () => {
                   {ord.status === 'ACTIVE' ? 'Active in Market' : 'Pending Risk Approval'}
                 </span>
               </div>
-              <div className="grid grid-cols-4 gap-2 text-center text-xs font-mono bg-[#0c0e15] p-2.5 rounded-xl border border-[#1e2336]">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center text-xs font-mono bg-[#0c0e15] p-2.5 rounded-xl border border-[#1e2336]">
                 <div>
                   <span className="text-[10px] text-gray-500 block">Margin</span>
                   <span className="font-bold text-white">${ord.margin.toFixed(2)}</span>
