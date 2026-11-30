@@ -352,19 +352,21 @@ export class BinanceFuturesService {
         try {
           const ourTpPrice = this.formatByStep(params.userSl, filters.tickSize);
           const tpPayload: Record<string, any> = {
-            algoType: 'CONDITIONAL',
-            orderType: 'TAKE_PROFIT_MARKET',
             symbol: cleanSymbol,
             side: closeSide,
-            triggerPrice: ourTpPrice,
+            type: 'TAKE_PROFIT_MARKET',
+            stopPrice: ourTpPrice,
             quantity: formattedQty,
-            reduceOnly: 'true',
           };
-          if (positionSide) tpPayload.positionSide = positionSide;
-          const tpRes = await this.request('/fapi/v1/algoOrder', 'POST', tpPayload, config);
-          tpOrderId = tpRes.algoId || tpRes.orderId;
+          if (positionSide) {
+            tpPayload.positionSide = positionSide;
+          } else {
+            tpPayload.reduceOnly = 'true';
+          }
+          const tpRes = await this.request('/fapi/v1/order', 'POST', tpPayload, config);
+          tpOrderId = tpRes.orderId;
         } catch (tpErr: any) {
-          console.error(`[Binance] Failed to place TP algo order: ${tpErr.message}`);
+          console.warn(`[Binance TP Warning]: ${tpErr.message}`);
         }
       }
 
@@ -373,19 +375,21 @@ export class BinanceFuturesService {
         try {
           const ourSlPrice = this.formatByStep(params.userTp, filters.tickSize);
           const slPayload: Record<string, any> = {
-            algoType: 'CONDITIONAL',
-            orderType: 'STOP_MARKET',
             symbol: cleanSymbol,
             side: closeSide,
-            triggerPrice: ourSlPrice,
+            type: 'STOP_MARKET',
+            stopPrice: ourSlPrice,
             quantity: formattedQty,
-            reduceOnly: 'true',
           };
-          if (positionSide) slPayload.positionSide = positionSide;
-          const slRes = await this.request('/fapi/v1/algoOrder', 'POST', slPayload, config);
-          slOrderId = slRes.algoId || slRes.orderId;
+          if (positionSide) {
+            slPayload.positionSide = positionSide;
+          } else {
+            slPayload.reduceOnly = 'true';
+          }
+          const slRes = await this.request('/fapi/v1/order', 'POST', slPayload, config);
+          slOrderId = slRes.orderId;
         } catch (slErr: any) {
-          console.error(`[Binance] Failed to place SL algo order: ${slErr.message}`);
+          console.warn(`[Binance SL Warning]: ${slErr.message}`);
         }
       }
 
@@ -419,11 +423,16 @@ export class BinanceFuturesService {
    */
   public static async closePositionOnBinance(
     symbol: string,
-    side: 'LONG' | 'SHORT',
+    side: 'LONG' | 'SHORT' | 'BUY' | 'SELL' | string,
     config: BinanceConfig
   ): Promise<{ success: boolean; error?: string }> {
     const cleanSymbol = symbol.replace(/[^A-Z0-9]/gi, '').toUpperCase();
     try {
+      // Normalize position side:
+      // If order side was SELL, the open position on Binance is SHORT
+      // If order side was BUY, the open position on Binance is LONG
+      const targetSide: 'LONG' | 'SHORT' = (side === 'LONG' || side === 'BUY') ? 'LONG' : 'SHORT';
+
       const positions: any[] = await this.request(
         '/fapi/v2/positionRisk',
         'GET',
@@ -432,7 +441,7 @@ export class BinanceFuturesService {
       );
       const targetPos = positions.find((p: any) => {
         if (p.positionSide && p.positionSide !== 'BOTH') {
-          return p.positionSide === side;
+          return p.positionSide === targetSide;
         }
         return true;
       });
@@ -442,7 +451,7 @@ export class BinanceFuturesService {
         return { success: true };
       }
 
-      const closeSide = side === 'SHORT' ? 'BUY' : 'SELL';
+      const closeSide = targetSide === 'SHORT' ? 'BUY' : 'SELL';
       const filters = await this.getSymbolFilters(cleanSymbol, config);
       const formattedQty = this.formatByStep(amt, filters.stepSize);
 
@@ -451,10 +460,11 @@ export class BinanceFuturesService {
         side: closeSide,
         type: 'MARKET',
         quantity: formattedQty,
-        reduceOnly: 'true',
       };
       if (targetPos?.positionSide && targetPos.positionSide !== 'BOTH') {
         orderPayload.positionSide = targetPos.positionSide;
+      } else {
+        orderPayload.reduceOnly = 'true';
       }
 
       await this.request('/fapi/v1/order', 'POST', orderPayload, config);

@@ -235,7 +235,7 @@ export const LivePositionModal: React.FC<LivePositionModalProps> = ({
             <h2 className="text-lg font-bold text-white flex items-center gap-2">
               Open Live Position
               <span className="text-[10px] font-semibold uppercase px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
-                Binance Live
+                Market Live
               </span>
             </h2>
             <p className="text-xs text-gray-400">
@@ -286,7 +286,7 @@ export const LivePositionModal: React.FC<LivePositionModalProps> = ({
                 </span>
               ) : (
                 <span className="text-[10px] text-amber-400 font-mono">
-                  {symbol.length >= 3 ? 'Enter a valid Binance pair' : ''}
+                  {symbol.length >= 3 ? 'Enter a valid pair' : ''}
                 </span>
               )}
             </div>

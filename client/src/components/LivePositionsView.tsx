@@ -450,7 +450,7 @@ export const LivePositionsView: React.FC<LivePositionsViewProps> = ({
           <h3 className="text-xs font-bold text-gray-200 mb-1">No Active Live Positions</h3>
           <p className="text-[11px] text-gray-500 max-w-sm mx-auto mb-3">
             {isAdmin
-              ? 'Click the button above to open a live Binance Futures position for this investor.'
+              ? 'Click the button above to open a live position for this investor.'
               : 'When your portfolio manager opens a live trade, it will be streamed here in real time.'}
           </p>
           {isAdmin && onOpenAddModal && (

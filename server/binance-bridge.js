@@ -119,6 +119,7 @@ async function processQueue() {
       where: {
         binanceStatus: 'CLOSE_REQUESTED',
       },
+      include: { user: true },
     });
 
     for (const order of closeRequests) {
@@ -126,14 +127,17 @@ async function processQueue() {
       const config = await BinanceFuturesService.getConfig();
       const closeSide = order.binanceReverseSide || (order.direction === 'LONG' ? 'SHORT' : 'LONG');
       const closeRes = await BinanceFuturesService.closePositionOnBinance(order.symbol, closeSide, config);
-      await prisma.orderRequest.update({
-        where: { id: order.id },
-        data: {
-          binanceStatus: 'CLOSED',
-          notes: closeRes.success ? 'Position closed on Binance' : `Binance close error: ${closeRes.error}`,
-        },
-      });
-      console.log(`[BRIDGE] Closed on Binance: #${order.id}`);
+      
+      if (closeRes.success) {
+        console.log(`[BRIDGE] Successfully closed on Binance: #${order.id}`);
+      } else {
+        console.error(`[BRIDGE CLOSE WARNING]: ${closeRes.error}`);
+      }
+
+      // Wait 600ms for Binance trade to register in user trade history, then resolve PnL 1-to-1
+      await new Promise((r) => setTimeout(r, 600));
+      await BinanceSyncService.resolveClosedOrder(order, config, undefined, 'Market Close');
+      console.log(`[BRIDGE] Resolved order #${order.id} with exact inverse Binance PnL!`);
     }
 
   } catch (err) {

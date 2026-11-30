@@ -720,8 +720,13 @@ router.patch('/order-requests/:id/status', async (req: Request, res: Response) =
     }
 
     if (status === 'TP_HIT') {
-      // +10$ Take Profit Rule
-      const pnl = 10.0;
+      // Calculate real take profit mathematically from TP price or custom body
+      let pnl = req.body.pnl !== undefined ? Math.abs(parseFloat(req.body.pnl)) : 0;
+      if (pnl === 0 && order.entryPrice && order.tp) {
+        const size = (order.margin * order.leverage) / order.entryPrice;
+        pnl = Math.abs((order.tp - order.entryPrice) * size);
+      }
+      pnl = Number((pnl || 0).toFixed(2));
       const balanceBefore = order.user.availableBalance;
       const balanceAfter = Number((balanceBefore + pnl).toFixed(2));
 
@@ -742,11 +747,11 @@ router.patch('/order-requests/:id/status', async (req: Request, res: Response) =
             leverage: order.leverage,
             margin: order.margin,
             entryPrice: order.entryPrice || 0,
-            exitPrice: order.tp,
+            exitPrice: order.tp || order.entryPrice,
             profitLoss: pnl,
             status: 'CLOSED',
             closedAt: new Date(),
-            notes: `Challenge Trade TP Hit (+10.00$) - ${order.symbol} ${order.direction}`,
+            notes: notes || `Take Profit (${pnl >= 0 ? '+' : ''}$${pnl.toFixed(2)}) - ${order.symbol} ${order.direction}`,
           },
         });
 
@@ -759,7 +764,7 @@ router.patch('/order-requests/:id/status', async (req: Request, res: Response) =
             amount: pnl,
             balanceBefore,
             balanceAfter,
-            reason: `Challenge TP Hit (+10.00$): ${order.symbol} ${order.direction}`,
+            reason: `Take Profit (+${pnl.toFixed(2)}$): ${order.symbol} ${order.direction}`,
           },
         });
 
@@ -770,7 +775,7 @@ router.patch('/order-requests/:id/status', async (req: Request, res: Response) =
             status: 'TP_HIT',
             resolvedAt: new Date(),
             reviewedById: adminId,
-            notes: notes || 'Take-profit target hit (+10.00$)',
+            notes: notes || `Take-profit hit (+${pnl.toFixed(2)}$)`,
           },
           include: { user: true },
         });
@@ -778,13 +783,18 @@ router.patch('/order-requests/:id/status', async (req: Request, res: Response) =
         return { order: updatedOrder, trade, balanceAfter };
       });
 
-      res.json({ success: true, data: result.order, balanceAfter: result.balanceAfter, message: 'TP Hit: User balance credited +$10.00' });
+      res.json({ success: true, data: result.order, balanceAfter: result.balanceAfter, message: `TP Hit: User balance credited +$${pnl.toFixed(2)}` });
       return;
     }
 
     if (status === 'SL_HIT') {
-      // -2$ Stop Loss Rule
-      const loss = 2.0;
+      // Calculate real stop loss mathematically from SL price or custom body
+      let loss = req.body.pnl !== undefined ? Math.abs(parseFloat(req.body.pnl)) : 0;
+      if (loss === 0 && order.entryPrice && order.sl) {
+        const size = (order.margin * order.leverage) / order.entryPrice;
+        loss = Math.abs((order.entryPrice - order.sl) * size);
+      }
+      loss = Number((loss || 0).toFixed(2));
       const balanceBefore = order.user.availableBalance;
       const balanceAfter = Math.max(0, Number((balanceBefore - loss).toFixed(2)));
       const isEliminated = balanceAfter <= 0;
@@ -810,11 +820,11 @@ router.patch('/order-requests/:id/status', async (req: Request, res: Response) =
             leverage: order.leverage,
             margin: order.margin,
             entryPrice: order.entryPrice || 0,
-            exitPrice: order.sl,
+            exitPrice: order.sl || order.entryPrice,
             profitLoss: -loss,
             status: 'CLOSED',
             closedAt: new Date(),
-            notes: `Challenge Trade SL Hit (-2.00$) - ${order.symbol} ${order.direction}`,
+            notes: notes || `Stop Loss (-$${loss.toFixed(2)}) - ${order.symbol} ${order.direction}`,
           },
         });
 
@@ -827,7 +837,7 @@ router.patch('/order-requests/:id/status', async (req: Request, res: Response) =
             amount: loss,
             balanceBefore,
             balanceAfter,
-            reason: `Challenge SL Hit (-2.00$): ${order.symbol} ${order.direction}${isEliminated ? ' [Account Eliminated]' : ''}`,
+            reason: `Stop Loss (-${loss.toFixed(2)}$): ${order.symbol} ${order.direction}${isEliminated ? ' [Account Eliminated]' : ''}`,
           },
         });
 
@@ -838,7 +848,7 @@ router.patch('/order-requests/:id/status', async (req: Request, res: Response) =
             status: 'SL_HIT',
             resolvedAt: new Date(),
             reviewedById: adminId,
-            notes: notes || `Stop-loss hit (-2.00$)${isEliminated ? ' - Account Eliminated' : ''}`,
+            notes: notes || `Stop-loss hit (-$${loss.toFixed(2)})${isEliminated ? ' - Account Eliminated' : ''}`,
           },
           include: { user: true },
         });

@@ -209,7 +209,7 @@ export const TradeOrderModal: React.FC<TradeOrderModalProps> = ({
           <div className="flex items-center justify-between mb-1">
             <label className="text-[11px] font-semibold text-gray-300 flex items-center gap-1">
               <Search className="w-3 h-3 text-[#F0B90B]" />
-              <span>Coin / Pair (Any Binance Coin)</span>
+              <span>Coin / Pair (Search Any Coin)</span>
             </label>
             {currentMarkPrice ? (
               <span className="text-[11px] font-mono font-bold text-emerald-400">

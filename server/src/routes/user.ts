@@ -271,7 +271,7 @@ router.post('/live-positions/:id/trigger', async (req: Request, res: Response) =
       return;
     }
 
-    const reason = triggerType === 'TP' ? 'Take Profit (TP) Triggered' : 'Stop Loss (SL) Triggered';
+    const reason = triggerType === 'MANUAL' ? 'Market Close' : triggerType === 'TP' ? 'Take Profit (TP) Triggered' : 'Stop Loss (SL) Triggered';
     const cp = closePrice ? parseFloat(closePrice) : pos.entryPrice;
     const result = await closeLivePosition(id, cp, reason);
 
