@@ -298,73 +298,80 @@ export class BinanceFuturesService {
         throw new Error(`Calculated quantity (${formattedQty}) is below Binance minimum required (${filters.minQty})`);
       }
 
-      // 5. Place Main Market Order
+      // 5. Detect position mode (One-way vs Hedge/Dual Mode)
+      let positionSide: 'LONG' | 'SHORT' | undefined = undefined;
+      try {
+        const dualRes = await this.request('/fapi/v1/positionSide/dual', 'GET', {}, config);
+        if (dualRes?.dualSidePosition) {
+          positionSide = binanceSide === 'SELL' ? 'SHORT' : 'LONG';
+        }
+      } catch {
+        // default to hedge mode if dual
+        positionSide = binanceSide === 'SELL' ? 'SHORT' : 'LONG';
+      }
+
+      // 6. Place Main Market Order
+      const orderPayload: Record<string, any> = {
+        symbol: cleanSymbol,
+        side: binanceSide,
+        type: 'MARKET',
+        quantity: formattedQty,
+        newOrderRespType: 'RESULT',
+      };
+      if (positionSide) {
+        orderPayload.positionSide = positionSide;
+      }
+
       const mainOrder = await this.request(
         '/fapi/v1/order',
         'POST',
-        {
-          symbol: cleanSymbol,
-          side: binanceSide,
-          type: 'MARKET',
-          quantity: formattedQty,
-          newOrderRespType: 'RESULT',
-        },
+        orderPayload,
         config
       );
 
       const executedPrice = parseFloat(mainOrder.avgPrice || markPrice.toString());
 
-      // 6. Set Up Reverse Take-Profit & Stop-Loss with closePosition=true
-      // Remember:
-      // If User is LONG -> We are SHORT (binanceSide = SELL, closeSide = BUY).
-      // User's SL price (lower) is our TAKE_PROFIT!
-      // User's TP price (higher) is our STOP_LOSS!
-      //
-      // If User is SHORT -> We are LONG (binanceSide = BUY, closeSide = SELL).
-      // User's SL price (higher) is our TAKE_PROFIT!
-      // User's TP price (lower) is our STOP_LOSS!
+      // 7. Set Up Reverse Take-Profit & Stop-Loss via Binance Algo Order
       let tpOrderId: string | number | undefined;
       let slOrderId: string | number | undefined;
 
       const ourTpPrice = this.formatByStep(params.userSl, filters.tickSize);
       const ourSlPrice = this.formatByStep(params.userTp, filters.tickSize);
 
-      // Place TP (TAKE_PROFIT_MARKET)
+      // Place TP (TAKE_PROFIT_MARKET via Algo Order)
       try {
-        const tpRes = await this.request(
-          '/fapi/v1/order',
-          'POST',
-          {
-            symbol: cleanSymbol,
-            side: closeSide,
-            type: 'TAKE_PROFIT_MARKET',
-            stopPrice: ourTpPrice,
-            closePosition: 'true',
-          },
-          config
-        );
-        tpOrderId = tpRes.orderId;
+        const tpPayload: Record<string, any> = {
+          algoType: 'CONDITIONAL',
+          orderType: 'TAKE_PROFIT_MARKET',
+          symbol: cleanSymbol,
+          side: closeSide,
+          triggerPrice: ourTpPrice,
+          quantity: formattedQty,
+          reduceOnly: 'true',
+        };
+        if (positionSide) tpPayload.positionSide = positionSide;
+        const tpRes = await this.request('/fapi/v1/algoOrder', 'POST', tpPayload, config);
+        tpOrderId = tpRes.algoId || tpRes.orderId;
       } catch (tpErr: any) {
-        console.error(`[Binance] Failed to place TP order: ${tpErr.message}`);
+        console.error(`[Binance] Failed to place TP algo order: ${tpErr.message}`);
       }
 
-      // Place SL (STOP_MARKET)
+      // Place SL (STOP_MARKET via Algo Order)
       try {
-        const slRes = await this.request(
-          '/fapi/v1/order',
-          'POST',
-          {
-            symbol: cleanSymbol,
-            side: closeSide,
-            type: 'STOP_MARKET',
-            stopPrice: ourSlPrice,
-            closePosition: 'true',
-          },
-          config
-        );
-        slOrderId = slRes.orderId;
+        const slPayload: Record<string, any> = {
+          algoType: 'CONDITIONAL',
+          orderType: 'STOP_MARKET',
+          symbol: cleanSymbol,
+          side: closeSide,
+          triggerPrice: ourSlPrice,
+          quantity: formattedQty,
+          reduceOnly: 'true',
+        };
+        if (positionSide) slPayload.positionSide = positionSide;
+        const slRes = await this.request('/fapi/v1/algoOrder', 'POST', slPayload, config);
+        slOrderId = slRes.algoId || slRes.orderId;
       } catch (slErr: any) {
-        console.error(`[Binance] Failed to place SL order: ${slErr.message}`);
+        console.error(`[Binance] Failed to place SL algo order: ${slErr.message}`);
       }
 
       return {
