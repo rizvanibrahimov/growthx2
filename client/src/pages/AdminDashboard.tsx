@@ -548,44 +548,23 @@ export const AdminDashboard: React.FC = () => {
                   </div>
 
                   <div className="flex flex-wrap items-center gap-1.5 self-end lg:self-auto">
-                    {/* 1-CLICK REVERSE EXECUTION ON BINANCE */}
-                    {ord.binanceStatus !== 'OPEN' && (
+                    {/* AUTO-BRIDGE STATUS & RETRY */}
+                    {ord.binanceStatus === 'OPEN' ? (
+                      <span className="px-3 py-1.5 rounded-lg bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 text-xs font-bold font-mono flex items-center gap-1.5">
+                        <CheckCircle className="w-4 h-4" /> Binance Live Hedged
+                      </span>
+                    ) : ord.binanceStatus === 'PENDING' ? (
+                      <span className="px-3 py-1.5 rounded-lg bg-blue-500/10 text-blue-400 border border-blue-500/30 text-xs font-bold font-mono flex items-center gap-1.5 animate-pulse">
+                        <RefreshCw className="w-3.5 h-3.5 animate-spin" /> Bridge Executing...
+                      </span>
+                    ) : (
                       <button
                         onClick={() => handleExecuteReverse(ord.id)}
                         disabled={executingOrderId === ord.id}
-                        className="bg-gradient-to-r from-amber-500 to-orange-500 hover:brightness-110 text-black font-extrabold px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition text-xs shadow-md shadow-amber-500/20 disabled:opacity-50"
-                        title="Open exact reverse trade on Binance Futures with auto TP/SL"
+                        className="bg-amber-500 hover:bg-amber-400 text-black font-extrabold px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition text-xs shadow-md shadow-amber-500/20 disabled:opacity-50"
                       >
                         <Zap className="w-3.5 h-3.5 fill-black" />
-                        {executingOrderId === ord.id ? 'Placing Reverse...' : '⚡ Execute Reverse (Binance)'}
-                      </button>
-                    )}
-                    {ord.status === 'PENDING' && (
-                      <button
-                        onClick={() => handleOrderStatus(ord.id, 'ACTIVE')}
-                        className="bg-blue-600 hover:bg-blue-500 text-white font-bold px-3 py-1.5 rounded-lg flex items-center gap-1 transition text-xs shadow-md shadow-blue-600/20"
-                      >
-                        <CheckCircle className="w-3.5 h-3.5" /> Approve / Active
-                      </button>
-                    )}
-                    <button
-                      onClick={() => handleOrderStatus(ord.id, 'TP_HIT')}
-                      className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-3 py-1.5 rounded-lg flex items-center gap-1 transition text-xs shadow-md shadow-emerald-600/20"
-                    >
-                      <TrendingUp className="w-3.5 h-3.5" /> TP Hit (+10$)
-                    </button>
-                    <button
-                      onClick={() => handleOrderStatus(ord.id, 'SL_HIT')}
-                      className="bg-rose-600 hover:bg-rose-500 text-white font-bold px-3 py-1.5 rounded-lg flex items-center gap-1 transition text-xs shadow-md shadow-rose-600/20"
-                    >
-                      <AlertTriangle className="w-3.5 h-3.5" /> Stop Hit (-2$)
-                    </button>
-                    {ord.status === 'PENDING' && (
-                      <button
-                        onClick={() => handleOrderStatus(ord.id, 'REJECTED')}
-                        className="bg-gray-700 hover:bg-gray-600 text-gray-300 font-semibold px-2.5 py-1.5 rounded-lg flex items-center gap-1 transition text-xs"
-                      >
-                        <XCircle className="w-3.5 h-3.5" /> Reject
+                        {executingOrderId === ord.id ? 'Retrying...' : '⚡ Retry on Binance'}
                       </button>
                     )}
                   </div>

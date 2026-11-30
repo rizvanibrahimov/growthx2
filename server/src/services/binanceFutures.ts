@@ -196,7 +196,7 @@ export class BinanceFuturesService {
   private static async getSymbolFilters(
     symbol: string,
     config: BinanceConfig
-  ): Promise<{ stepSize: string; tickSize: string; minQty: number }> {
+  ): Promise<{ stepSize: string; tickSize: string; minQty: number; minNotional: number }> {
     const baseUrl = this.getBaseUrl(config.isTestnet);
     const res = await fetch(`${baseUrl}/fapi/v1/exchangeInfo`);
     const data: any = await res.json();
@@ -208,11 +208,13 @@ export class BinanceFuturesService {
 
     const lotFilter = (symInfo.filters || []).find((f: any) => f.filterType === 'LOT_SIZE');
     const priceFilter = (symInfo.filters || []).find((f: any) => f.filterType === 'PRICE_FILTER');
+    const notionalFilter = (symInfo.filters || []).find((f: any) => f.filterType === 'MIN_NOTIONAL');
 
     return {
       stepSize: lotFilter?.stepSize || '0.001',
       tickSize: priceFilter?.tickSize || '0.01',
       minQty: parseFloat(lotFilter?.minQty || '0.001'),
+      minNotional: parseFloat(notionalFilter?.notional || '5'),
     };
   }
 
@@ -289,9 +291,10 @@ export class BinanceFuturesService {
         // -4046: "No need to change margin type"
       }
 
-      // 4. Calculate Quantity with Binance Minimum Notional (5.0 USDT) Safety Buffer
+      // 4. Calculate Quantity with Binance Dynamic Minimum Notional Safety Buffer
       const userNotional = params.margin * params.leverage;
-      const targetNotional = Math.max(userNotional, 5.20);
+      const coinMinNotional = filters.minNotional > 0 ? filters.minNotional : 5;
+      const targetNotional = Math.max(userNotional, coinMinNotional * 1.05, 5.20);
       let calculatedQty = targetNotional / markPrice;
 
       if (calculatedQty < filters.minQty) {
@@ -300,9 +303,9 @@ export class BinanceFuturesService {
 
       let formattedQty = this.formatByStep(calculatedQty, filters.stepSize);
 
-      // If step-down rounding makes notional < 5.05 USDT, add steps until safe
+      // If step-down rounding makes notional < coinMinNotional, add steps until safe
       const stepVal = parseFloat(filters.stepSize) || 0.001;
-      while (parseFloat(formattedQty) * markPrice < 5.05) {
+      while (parseFloat(formattedQty) * markPrice < coinMinNotional) {
         calculatedQty += stepVal;
         formattedQty = this.formatByStep(calculatedQty, filters.stepSize);
       }
