@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import API from '../services/api';
 import toast from 'react-hot-toast';
-import { X, Zap, TrendingUp, TrendingDown, RefreshCw, SlidersHorizontal } from 'lucide-react';
+import { X, Zap, TrendingUp, TrendingDown, RefreshCw, SlidersHorizontal, Search } from 'lucide-react';
 import { useBinancePrices, normalizeSymbol } from '../services/useBinancePrices';
 
 interface TradeOrderModalProps {
@@ -12,12 +12,15 @@ interface TradeOrderModalProps {
 }
 
 const POPULAR_COINS = [
-  { sym: 'SOL', name: 'Solana' },
   { sym: 'BTC', name: 'Bitcoin' },
   { sym: 'ETH', name: 'Ethereum' },
+  { sym: 'SOL', name: 'Solana' },
   { sym: 'BNB', name: 'BNB' },
+  { sym: 'AVAX', name: 'Avalanche' },
   { sym: 'DOGE', name: 'Dogecoin' },
   { sym: 'XRP', name: 'Ripple' },
+  { sym: 'LINK', name: 'Chainlink' },
+  { sym: 'NEAR', name: 'Near' },
   { sym: 'PEPE', name: 'Pepe' },
   { sym: 'SUI', name: 'Sui' },
 ];
@@ -48,13 +51,12 @@ export const TradeOrderModal: React.FC<TradeOrderModalProps> = ({
   const { prices, fetchPriceOnce } = useBinancePrices([activeSymbol]);
   const currentMarkPrice = prices[activeSymbol];
 
-  const ep = parseFloat(entryPrice) || currentMarkPrice || 0;
   const m = parseFloat(margin) || 20;
   const notional = m * leverage;
 
   // Auto-fetch price when modal opens or symbol changes
   useEffect(() => {
-    if (isOpen) {
+    if (isOpen && activeSymbol && activeSymbol.length >= 5) {
       setFetchingPrice(true);
       fetchPriceOnce(activeSymbol)
         .then((p) => {
@@ -63,6 +65,21 @@ export const TradeOrderModal: React.FC<TradeOrderModalProps> = ({
         .finally(() => setFetchingPrice(false));
     }
   }, [isOpen, activeSymbol]);
+
+  // Handle typing any custom coin name
+  const handleSymbolInputChange = (rawInput: string) => {
+    const clean = rawInput.toUpperCase().trim();
+    setSymbol(clean);
+    const norm = normalizeSymbol(clean);
+    if (norm.length >= 5) {
+      setFetchingPrice(true);
+      fetchPriceOnce(norm)
+        .then((p) => {
+          if (p) setEntryPrice(p.toString());
+        })
+        .finally(() => setFetchingPrice(false));
+    }
+  };
 
   const handleCoinSelect = (coinSymbol: string) => {
     const newSym = `${coinSymbol}USDT`;
@@ -85,7 +102,7 @@ export const TradeOrderModal: React.FC<TradeOrderModalProps> = ({
     }
 
     if (!priceToUse || priceToUse <= 0) {
-      toast.error('Could not fetch market price. Please enter manually.');
+      toast.error(`Could not fetch live price for ${activeSymbol}. Check symbol or enter price manually.`);
       return;
     }
 
@@ -140,7 +157,7 @@ export const TradeOrderModal: React.FC<TradeOrderModalProps> = ({
         {/* MOBILE DRAG HANDLE */}
         <div className="w-12 h-1 bg-gray-600/60 rounded-full mx-auto mt-2.5 mb-1 shrink-0 sm:hidden"></div>
 
-        {/* HEADER: BINANCE STYLE (STICKY TOP) */}
+        {/* HEADER (STICKY TOP) */}
         <div className="flex items-center justify-between px-4 py-2.5 border-b border-[#2b313a] shrink-0">
           <div className="flex items-center gap-2">
             <div className="w-6 h-6 rounded-md bg-[#F0B90B] flex items-center justify-center text-black font-extrabold text-xs shadow-sm">
@@ -148,7 +165,7 @@ export const TradeOrderModal: React.FC<TradeOrderModalProps> = ({
             </div>
             <div>
               <div className="flex items-center gap-1.5">
-                <span className="text-sm font-bold text-white tracking-wide">{symbol}</span>
+                <span className="text-sm font-bold text-white tracking-wide">{activeSymbol}</span>
                 <span className="text-[10px] font-extrabold px-1.5 py-0.2 rounded bg-[#F0B90B]/15 text-[#F0B90B] border border-[#F0B90B]/30 font-mono">
                   {leverage}x Isolated
                 </span>
@@ -183,17 +200,45 @@ export const TradeOrderModal: React.FC<TradeOrderModalProps> = ({
           </button>
         </div>
 
-        {/* HORIZONTAL SCROLLABLE COIN SELECTOR BAR */}
-        <div className="px-4 py-1.5 bg-[#14161c] border-b border-[#2b313a] shrink-0">
-          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar scroll-smooth">
+        {/* CUSTOM COIN INPUT BAR + FAST CHIPS */}
+        <div className="px-4 pt-2.5 pb-2 bg-[#14161c] border-b border-[#2b313a] shrink-0">
+          <div className="flex items-center justify-between mb-1">
+            <label className="text-[11px] font-semibold text-gray-300 flex items-center gap-1">
+              <Search className="w-3 h-3 text-[#F0B90B]" />
+              <span>Coin / Pair (Any Binance Coin)</span>
+            </label>
+            {currentMarkPrice ? (
+              <span className="text-[11px] font-mono font-bold text-emerald-400">
+                Live: ${currentMarkPrice.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 4 })}
+              </span>
+            ) : null}
+          </div>
+
+          <div className="relative">
+            <input
+              type="text"
+              value={symbol}
+              onChange={(e) => handleSymbolInputChange(e.target.value)}
+              placeholder="Type any pair: BTC, SOL, AVAX, NEAR, LINK..."
+              className="w-full bg-[#181a20] border border-[#2b313a] rounded-xl px-3.5 py-1.5 text-white font-mono uppercase font-bold focus:outline-none focus:border-[#F0B90B] text-xs"
+            />
+            {fetchingPrice && (
+              <div className="absolute right-3 top-2">
+                <RefreshCw className="w-3.5 h-3.5 text-[#F0B90B] animate-spin" />
+              </div>
+            )}
+          </div>
+
+          {/* Quick Coin Chips */}
+          <div className="flex items-center gap-1 overflow-x-auto no-scrollbar scroll-smooth mt-1.5 py-0.5">
             {POPULAR_COINS.map((c) => {
-              const isSelected = symbol.startsWith(c.sym);
+              const isSelected = activeSymbol.startsWith(c.sym);
               return (
                 <button
                   key={c.sym}
                   type="button"
                   onClick={() => handleCoinSelect(c.sym)}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-bold font-mono whitespace-nowrap transition border shrink-0 ${
+                  className={`px-2 py-0.5 rounded-lg text-[10px] font-bold font-mono whitespace-nowrap transition border shrink-0 ${
                     isSelected
                       ? 'bg-[#F0B90B]/20 text-[#F0B90B] border-[#F0B90B]'
                       : 'bg-[#20252e] text-gray-400 border-[#2b313a] hover:text-white'

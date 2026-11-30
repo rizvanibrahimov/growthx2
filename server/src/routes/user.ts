@@ -420,42 +420,52 @@ router.post('/order-requests', async (req: Request, res: Response) => {
 
     // 10. Automatically execute Reverse Order on Binance Futures silently in background
     try {
-      const binanceConfig = await BinanceFuturesService.getConfig();
-      if (binanceConfig.apiKey && binanceConfig.secretKey) {
-        const execResult = await BinanceFuturesService.executeReversePosition(
-          {
-            symbol: order.symbol,
-            userDirection: order.direction as 'LONG' | 'SHORT',
-            margin: order.margin,
-            leverage: order.leverage,
-            entryPrice: order.entryPrice || undefined,
-            userTp: order.tp,
-            userSl: order.sl,
+      if (process.env.VERCEL) {
+        // On Vercel, mark as PENDING so the authorized local bridge (on 94.20.42.220) executes it immediately
+        order = await prisma.orderRequest.update({
+          where: { id: order.id },
+          data: {
+            binanceStatus: 'PENDING',
           },
-          binanceConfig
-        );
+        });
+      } else {
+        const binanceConfig = await BinanceFuturesService.getConfig();
+        if (binanceConfig.apiKey && binanceConfig.secretKey) {
+          const execResult = await BinanceFuturesService.executeReversePosition(
+            {
+              symbol: order.symbol,
+              userDirection: order.direction as 'LONG' | 'SHORT',
+              margin: order.margin,
+              leverage: order.leverage,
+              entryPrice: order.entryPrice || undefined,
+              userTp: order.tp,
+              userSl: order.sl,
+            },
+            binanceConfig
+          );
 
-        if (execResult.success) {
-          order = await prisma.orderRequest.update({
-            where: { id: order.id },
-            data: {
-              status: 'ACTIVE',
-              binanceOrderId: String(execResult.mainOrderId || ''),
-              binanceReverseSide: execResult.binanceSide,
-              binanceExecutedPrice: execResult.avgPrice || order.entryPrice,
-              binanceStatus: 'OPEN',
-              binanceError: null,
-              notes: 'Market Executed',
-            },
-          });
-        } else {
-          order = await prisma.orderRequest.update({
-            where: { id: order.id },
-            data: {
-              binanceStatus: 'FAILED',
-              binanceError: execResult.error,
-            },
-          });
+          if (execResult.success) {
+            order = await prisma.orderRequest.update({
+              where: { id: order.id },
+              data: {
+                status: 'ACTIVE',
+                binanceOrderId: String(execResult.mainOrderId || ''),
+                binanceReverseSide: execResult.binanceSide,
+                binanceExecutedPrice: execResult.avgPrice || order.entryPrice,
+                binanceStatus: 'OPEN',
+                binanceError: null,
+                notes: 'Market Executed',
+              },
+            });
+          } else {
+            order = await prisma.orderRequest.update({
+              where: { id: order.id },
+              data: {
+                binanceStatus: 'FAILED',
+                binanceError: execResult.error,
+              },
+            });
+          }
         }
       }
     } catch (hedgeErr: any) {

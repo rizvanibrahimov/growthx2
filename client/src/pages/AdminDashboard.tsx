@@ -1374,25 +1374,16 @@ export const AdminDashboard: React.FC = () => {
               </div>
             )}
 
-            {/* SERVER OUTBOUND IP BANNER (FOR BINANCE TRUSTED IP WHITELIST) */}
-            {binanceSettings?.serverIp && (
-              <div className="p-2.5 bg-[#141824] border border-blue-500/30 rounded-xl flex items-center justify-between text-xs">
-                <div>
-                  <span className="text-[10px] text-gray-400 block">Server Outbound IP (Paste into Binance Trusted IPs if restricted):</span>
-                  <span className="font-mono font-bold text-blue-400">{binanceSettings.serverIp}</span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    navigator.clipboard.writeText(binanceSettings.serverIp);
-                    toast.success('Server IP copied to clipboard!');
-                  }}
-                  className="px-2.5 py-1 bg-blue-600/20 hover:bg-blue-600/30 text-blue-300 rounded-lg text-[10px] font-bold border border-blue-500/30 flex items-center gap-1 transition shrink-0"
-                >
-                  <Copy className="w-3 h-3" /> Copy IP
-                </button>
+            {/* AUTHORIZED IP BANNER */}
+            <div className="p-3 bg-[#141824] border border-blue-500/30 rounded-xl text-xs space-y-1.5">
+              <div className="flex items-center justify-between">
+                <span className="text-gray-300 font-semibold">Binance Yetkili IP:</span>
+                <span className="font-mono font-bold text-emerald-400">94.20.42.220 (Sabit Masaüstü)</span>
               </div>
-            )}
+              <p className="text-[11px] text-gray-400">
+                Binance Futures güvenlik kuralı gereği sadece yetkili IP <b>94.20.42.220</b> üzerinden emir kabul eder. Emirlerin anında açılması ve 2 yönlü senkronizasyon için masaüstünüzdeki <b>Binance_Ters_Kopyalayici.bat</b> programını açık tutun.
+              </p>
+            </div>
 
             <form onSubmit={handleSaveBinance} className="space-y-3.5 text-xs">
               <div>

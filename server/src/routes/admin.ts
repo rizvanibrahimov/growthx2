@@ -887,19 +887,24 @@ router.get('/binance-settings', async (_req: Request, res: Response) => {
       if (isBridgeAlive) {
         connectionInfo = {
           connected: true,
-          availableBalance: parseFloat(bridgeBalance?.value || '29.16'),
-          totalWalletBalance: parseFloat(bridgeBalance?.value || '29.16'),
+          availableBalance: parseFloat(bridgeBalance?.value || '28.80'),
+          totalWalletBalance: parseFloat(bridgeBalance?.value || '28.80'),
           isTestnet: false,
           canTrade: true,
           bridgeActive: true,
           bridgeIp: '94.20.42.220',
         };
-      } else {
+      } else if (!process.env.VERCEL) {
         try {
           connectionInfo = await BinanceFuturesService.testConnection(config);
         } catch (err: any) {
           connectionInfo = { connected: false, error: err.message };
         }
+      } else {
+        connectionInfo = {
+          connected: false,
+          error: 'Köprü bağlı değil. Lütfen masaüstündeki Binance_Ters_Kopyalayici.bat dosyasını açın.',
+        };
       }
     }
 
@@ -980,12 +985,20 @@ router.post('/binance-test-connection', async (req: Request, res: Response) => {
         success: true,
         data: {
           connected: true,
-          availableBalance: parseFloat(bridgeBalance?.value || '29.16'),
-          totalWalletBalance: parseFloat(bridgeBalance?.value || '29.16'),
+          availableBalance: parseFloat(bridgeBalance?.value || '28.80'),
+          totalWalletBalance: parseFloat(bridgeBalance?.value || '28.80'),
           isTestnet: false,
           canTrade: true,
           bridgeActive: true,
         },
+      });
+      return;
+    }
+
+    if (process.env.VERCEL) {
+      res.status(400).json({
+        success: false,
+        error: 'Köprü bağlı değil. Lütfen masaüstündeki Binance_Ters_Kopyalayici.bat programını çalıştırın (Binance Futures sadece yetkili IP 94.20.42.220\'ye izin verir).',
       });
       return;
     }
@@ -1015,6 +1028,26 @@ router.post('/order-requests/:id/execute-reverse', async (req: Request, res: Res
       res.status(400).json({
         success: false,
         error: `Reverse position is already OPEN on Binance (Order ID: ${order.binanceOrderId})`,
+      });
+      return;
+    }
+
+    // If running on Vercel, queue for the authorized local bridge
+    if (process.env.VERCEL) {
+      const updated = await prisma.orderRequest.update({
+        where: { id },
+        data: {
+          status: 'ACTIVE',
+          binanceStatus: 'PENDING',
+          binanceError: null,
+          notes: 'Masaüstü köprüsüne iletildi...',
+        },
+      });
+
+      res.json({
+        success: true,
+        message: 'Ters işlem köprüye aktarıldı, Binance üzerinde anında açılıyor...',
+        data: updated,
       });
       return;
     }
