@@ -1,5 +1,13 @@
 import prisma from '../prisma';
 
+function escapeHtml(str: any): string {
+  if (str === undefined || str === null) return '';
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
 export class TelegramService {
   /**
    * Retrieves bot token and chat id from SystemSettings or environment variables
@@ -30,7 +38,7 @@ export class TelegramService {
     try {
       const { token, chatId } = await this.getConfig();
       if (!token || !chatId) {
-        // Silently skip if not configured yet
+        console.warn('[Telegram] Skipping alert: Bot Token or Chat ID not configured');
         return false;
       }
 
@@ -45,9 +53,12 @@ export class TelegramService {
       });
 
       const data: any = await res.json();
+      if (!data.ok) {
+        console.warn('[Telegram API Error]:', data.description || JSON.stringify(data));
+      }
       return Boolean(data.ok);
     } catch (err: any) {
-      console.warn('[Telegram Alert Error]:', err.message);
+      console.warn('[Telegram Alert Network Error]:', err.message);
       return false;
     }
   }
@@ -75,7 +86,7 @@ export class TelegramService {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           chat_id: chatId,
-          text: '🔔 <b>GrowthX Telegram Bildirim Sistemi Başarıyla Bağlandı!</b>\n\nArtık yatırımcılar işlem açtığında, kapattığında veya çekim talebi verdiğinde bu sohbete anında bildirim gelecektir.',
+          text: '🔔 <b>GrowthX Telegram Bildirim Sistemi Başarıyla Bağlandı!</b>\n\nArtık yatırımcılar işlem açtığında, kapattığında veya TP/SL güncellediğinde bu sohbete anında bildirim gelecektir.',
           parse_mode: 'HTML',
         }),
       });
@@ -107,23 +118,24 @@ export class TelegramService {
    */
   public static async notifyNewOrder(order: any, user: any): Promise<void> {
     const reverseDirection = order.direction === 'LONG' ? 'SHORT' : 'LONG';
-    const cleanSymbol = order.symbol.replace(/[^A-Z0-9]/gi, '').toUpperCase();
+    const cleanSymbol = escapeHtml(order.symbol ? order.symbol.replace(/[^A-Z0-9]/gi, '').toUpperCase() : '');
     const notional = (order.margin * order.leverage).toFixed(2);
+    const userName = escapeHtml(user.fullName || user.email || 'Kullanıcı');
 
     const message = `
-⚡ <b>YENİ İŞLEM BİLDİRİMİ (GrowthX)</b>
+⚡ <b>YENİ İŞLEM AÇILDI (GrowthX)</b>
 
-👤 <b>Müşteri:</b> ${user.fullName || user.email}
+👤 <b>Müşteri:</b> ${userName}
 🪙 <b>Parite:</b> <code>${cleanSymbol}</code>
 📊 <b>Müşteri Emri:</b> <b>${order.direction}</b>
-⚡ <b>TERS İŞLEM (Senin Açacağın):</b> <b>${reverseDirection}</b>
+⚡ <b>TERS İŞLEM ÖNERİSİ:</b> <b>${reverseDirection}</b>
 
 💵 <b>Margin:</b> $${order.margin} (${order.leverage}x) — Hacim: $${notional}
 📈 <b>Giriş Fiyatı:</b> $${order.entryPrice}
 🎯 <b>Take Profit (TP):</b> ${order.tp ? `$${order.tp}` : 'Yok'}
 🛑 <b>Stop Loss (SL):</b> ${order.sl ? `$${order.sl}` : 'Yok'}
 
-💰 <b>Müşteri Bakiyesi:</b> $${user.availableBalance.toFixed(2)}
+💰 <b>Kullanıcı Bakiyesi:</b> $${user.availableBalance.toFixed(2)}
 ⏰ <b>Saat:</b> ${new Date().toLocaleTimeString('tr-TR', { timeZone: 'Europe/Istanbul' })}
 `.trim();
 
@@ -144,15 +156,47 @@ export class TelegramService {
     const isProfit = data.pnl >= 0;
     const sign = isProfit ? '+' : '';
     const emoji = isProfit ? '🟢' : '🔴';
+    const userName = escapeHtml(data.user?.fullName || data.user?.email || 'Kullanıcı');
+    const cleanSymbol = escapeHtml(data.symbol);
+    const cleanReason = escapeHtml(data.reason || 'Piyasa Kapanışı');
 
     const message = `
 ${emoji} <b>POZİSYON KAPANDI (GrowthX)</b>
 
-👤 <b>Müşteri:</b> ${data.user.fullName || data.user.email}
-🪙 <b>Parite:</b> <code>${data.symbol}</code> (${data.direction})
+👤 <b>Müşteri:</b> ${userName}
+🪙 <b>Parite:</b> <code>${cleanSymbol}</code> (${data.direction})
 💵 <b>Kapanış Fiyatı:</b> ${data.exitPrice ? `$${data.exitPrice}` : 'Piyasa Fiyatı'}
 📈 <b>Kâr / Zarar (PnL):</b> <b>${sign}$${data.pnl.toFixed(2)}</b>
-📝 <b>Kapanış Sebebi:</b> ${data.reason || 'Piyasa Kapanışı'}
+📝 <b>Kapanış Sebebi:</b> ${cleanReason}
+
+⏰ <b>Saat:</b> ${new Date().toLocaleTimeString('tr-TR', { timeZone: 'Europe/Istanbul' })}
+`.trim();
+
+    await this.sendMessage(message);
+  }
+
+  /**
+   * Notification when a trader or admin updates TP / SL on an active position
+   */
+  public static async notifyUpdatedTPSL(data: {
+    user: any;
+    symbol: string;
+    direction: string;
+    entryPrice: number;
+    tp: number | null;
+    sl: number | null;
+  }): Promise<void> {
+    const userName = escapeHtml(data.user?.fullName || data.user?.email || 'Kullanıcı');
+    const cleanSymbol = escapeHtml(data.symbol);
+
+    const message = `
+🎯 <b>TP / SL GÜNCELLENDİ (GrowthX)</b>
+
+👤 <b>Müşteri:</b> ${userName}
+🪙 <b>Parite:</b> <code>${cleanSymbol}</code> (${data.direction})
+📈 <b>Giriş Fiyatı:</b> $${data.entryPrice}
+🎯 <b>Yeni Take Profit (TP):</b> ${data.tp ? `$${data.tp}` : 'Kaldırıldı'}
+🛑 <b>Yeni Stop Loss (SL):</b> ${data.sl ? `$${data.sl}` : 'Kaldırıldı'}
 
 ⏰ <b>Saat:</b> ${new Date().toLocaleTimeString('tr-TR', { timeZone: 'Europe/Istanbul' })}
 `.trim();
@@ -169,13 +213,17 @@ ${emoji} <b>POZİSYON KAPANDI (GrowthX)</b>
     method: string;
     destination: string;
   }): Promise<void> {
+    const userName = escapeHtml(data.user?.fullName || data.user?.email || 'Kullanıcı');
+    const cleanDest = escapeHtml(data.destination);
+    const cleanMethod = escapeHtml(data.method);
+
     const message = `
 💳 <b>YENİ ÇEKİM TALEBİ (GrowthX)</b>
 
-👤 <b>Müşteri:</b> ${data.user.fullName || data.user.email}
+👤 <b>Müşteri:</b> ${userName}
 💵 <b>Çekim Tutarı:</b> $${data.amount.toFixed(2)} USDT
-🏦 <b>Ağ / Yöntem:</b> ${data.method}
-📬 <b>Cüzdan Adresi / UID:</b> <code>${data.destination}</code>
+🏦 <b>Ağ / Yöntem:</b> ${cleanMethod}
+📬 <b>Cüzdan Adresi / UID:</b> <code>${cleanDest}</code>
 
 ⏰ <b>Saat:</b> ${new Date().toLocaleTimeString('tr-TR', { timeZone: 'Europe/Istanbul' })}
 `.trim();

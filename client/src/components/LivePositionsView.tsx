@@ -161,7 +161,10 @@ export const LivePositionsView: React.FC<LivePositionsViewProps> = ({
 
     setSavingTpSl(true);
     try {
-      const res = await API.patch(`/admin/live-positions/${editingPosition.id}/tpsl`, {
+      const endpoint = isAdmin
+        ? `/admin/live-positions/${editingPosition.id}/tpsl`
+        : `/user/live-positions/${editingPosition.id}/tpsl`;
+      const res = await API.patch(endpoint, {
         tp: editTp.trim() !== '' ? parseFloat(editTp) : null,
         sl: editSl.trim() !== '' ? parseFloat(editSl) : null,
       });

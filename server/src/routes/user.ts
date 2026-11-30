@@ -228,12 +228,16 @@ router.post('/withdrawal', async (req: Request, res: Response) => {
     });
 
     // Notify owner via Telegram
-    TelegramService.notifyWithdrawal({
-      user,
-      amount,
-      method,
-      destination: trimmedDest,
-    }).catch(() => {});
+    try {
+      await TelegramService.notifyWithdrawal({
+        user,
+        amount,
+        method,
+        destination: trimmedDest,
+      });
+    } catch (tgErr: any) {
+      console.warn('[Telegram Withdrawal Alert Error]:', tgErr.message);
+    }
 
     res.json({ success: true, data: result });
   } catch (error) {
@@ -290,6 +294,121 @@ router.post('/live-positions/:id/trigger', async (req: Request, res: Response) =
   }
 });
 
+// PATCH /api/user/live-positions/:id/tpsl — Update TP/SL for live position
+router.patch('/live-positions/:id/tpsl', async (req: Request, res: Response) => {
+  try {
+    const userId = req.user!.id;
+    const { id } = req.params;
+    const { tp, sl } = req.body;
+
+    const pos = await prisma.livePosition.findUnique({ where: { id } });
+    if (!pos || pos.userId !== userId || pos.status === 'CLOSED') {
+      res.status(404).json({ success: false, error: 'Position not found or already closed' });
+      return;
+    }
+
+    const user = await prisma.user.findUnique({ where: { id: userId } });
+    if (!user) {
+      res.status(404).json({ success: false, error: 'User not found' });
+      return;
+    }
+
+    const parsedTp = tp !== undefined && tp !== null && tp !== '' ? parseFloat(tp) : null;
+    const parsedSl = sl !== undefined && sl !== null && sl !== '' ? parseFloat(sl) : null;
+
+    if (!parsedTp || isNaN(parsedTp) || parsedTp <= 0 || !parsedSl || isNaN(parsedSl) || parsedSl <= 0) {
+      res.status(400).json({ success: false, error: 'Both Take Profit (TP) and Stop Loss (SL) are required.' });
+      return;
+    }
+
+    const maxTpSlDollar = Number((user.availableBalance * 0.20).toFixed(2));
+    const sizeInCoin = (pos.margin * pos.leverage) / pos.entryPrice;
+    let expectedTpDollar = 0;
+    let expectedSlDollar = 0;
+
+    if (pos.side === 'LONG') {
+      if (parsedTp <= pos.entryPrice) {
+        res.status(400).json({ success: false, error: 'For LONG positions, Take Profit (TP) must be higher than Entry Price.' });
+        return;
+      }
+      if (parsedSl >= pos.entryPrice) {
+        res.status(400).json({ success: false, error: 'For LONG positions, Stop Loss (SL) must be lower than Entry Price.' });
+        return;
+      }
+      expectedTpDollar = (parsedTp - pos.entryPrice) * sizeInCoin;
+      expectedSlDollar = (pos.entryPrice - parsedSl) * sizeInCoin;
+    } else {
+      if (parsedTp >= pos.entryPrice) {
+        res.status(400).json({ success: false, error: 'For SHORT positions, Take Profit (TP) must be lower than Entry Price.' });
+        return;
+      }
+      if (parsedSl <= pos.entryPrice) {
+        res.status(400).json({ success: false, error: 'For SHORT positions, Stop Loss (SL) must be higher than Entry Price.' });
+        return;
+      }
+      expectedTpDollar = (pos.entryPrice - parsedTp) * sizeInCoin;
+      expectedSlDollar = (parsedSl - pos.entryPrice) * sizeInCoin;
+    }
+
+    if (expectedTpDollar > maxTpSlDollar + 0.05) {
+      res.status(400).json({
+        success: false,
+        error: `Take Profit exceeds maximum limit (Max 20% of balance: +$${maxTpSlDollar.toFixed(2)}, entered target: +$${expectedTpDollar.toFixed(2)}).`,
+      });
+      return;
+    }
+
+    if (expectedSlDollar > maxTpSlDollar + 0.05) {
+      res.status(400).json({
+        success: false,
+        error: `Stop Loss exceeds maximum risk limit (Max 20% of balance: -$${maxTpSlDollar.toFixed(2)}, entered risk: -$${expectedSlDollar.toFixed(2)}).`,
+      });
+      return;
+    }
+
+    const updated = await prisma.livePosition.update({
+      where: { id },
+      data: {
+        tp: parsedTp,
+        sl: parsedSl,
+      },
+    });
+
+    // Also update associated OrderRequest if any
+    await prisma.orderRequest.updateMany({
+      where: {
+        userId,
+        symbol: pos.symbol,
+        direction: pos.side,
+        status: { in: ['PENDING', 'ACTIVE'] },
+      },
+      data: {
+        tp: parsedTp,
+        sl: parsedSl,
+      },
+    });
+
+    // Send instant Telegram Alert
+    try {
+      await TelegramService.notifyUpdatedTPSL({
+        user,
+        symbol: pos.symbol,
+        direction: pos.side,
+        entryPrice: pos.entryPrice,
+        tp: parsedTp,
+        sl: parsedSl,
+      });
+    } catch (tgErr: any) {
+      console.warn('[Telegram Update TPSL Alert Error]:', tgErr.message);
+    }
+
+    res.json({ success: true, data: updated });
+  } catch (error) {
+    console.error('Update TP/SL error:', error);
+    res.status(500).json({ success: false, error: 'Failed to update TP/SL' });
+  }
+});
+
 // GET /api/user/order-requests — User's submitted challenge orders
 router.get('/order-requests', async (req: Request, res: Response) => {
   try {
@@ -324,13 +443,13 @@ router.post('/order-requests', async (req: Request, res: Response) => {
       return;
     }
 
-    // 2. Active margin limit: Max total margin across all open positions is 20% of account balance
+    // 2. Active margin limit: Max total margin across all open positions is 40% of account balance
     const openPositions = await prisma.livePosition.findMany({
       where: { userId, status: 'OPEN' },
     });
 
     const currentUsedMargin = openPositions.reduce((sum, pos) => sum + (pos.margin || 0), 0);
-    const maxAllowedTotalMargin = Number((user.availableBalance * 0.20).toFixed(2));
+    const maxAllowedTotalMargin = Number((user.availableBalance * 0.40).toFixed(2));
     const remainingMargin = Math.max(0, Number((maxAllowedTotalMargin - currentUsedMargin).toFixed(2)));
 
     // 3. Symbol & Direction validation
@@ -345,7 +464,7 @@ router.post('/order-requests', async (req: Request, res: Response) => {
       return;
     }
 
-    // 4. Margin validation: Max 20% of account balance total across all positions
+    // 4. Margin validation: Max 40% of account balance total across all positions
     const numMargin = parseFloat(margin);
     if (isNaN(numMargin) || numMargin <= 0) {
       res.status(400).json({ success: false, error: 'Margin amount must be greater than 0.' });
@@ -363,7 +482,7 @@ router.post('/order-requests', async (req: Request, res: Response) => {
     if (currentUsedMargin + numMargin > maxAllowedTotalMargin + 0.009) {
       res.status(400).json({
         success: false,
-        error: `Margin exceeds account limit. Max total margin across open positions is 20% of your balance ($${maxAllowedTotalMargin.toFixed(2)}). Currently in open positions: $${currentUsedMargin.toFixed(2)}, remaining allowed: $${remainingMargin.toFixed(2)}.`,
+        error: `Margin exceeds account limit. Max total margin across open positions is 40% of your balance ($${maxAllowedTotalMargin.toFixed(2)}). Currently in open positions: $${currentUsedMargin.toFixed(2)}, remaining allowed: $${remainingMargin.toFixed(2)}.`,
       });
       return;
     }
@@ -379,11 +498,66 @@ router.post('/order-requests', async (req: Request, res: Response) => {
     const rawLeverage = parseInt(req.body.leverage);
     const leverage = !isNaN(rawLeverage) && rawLeverage >= 1 && rawLeverage <= 20 ? rawLeverage : 10;
 
-    // 7. Optional Stop-Loss (SL) and Take-Profit (TP)
-    const numSl = sl !== undefined && sl !== null && sl !== '' && parseFloat(sl) > 0 ? parseFloat(sl) : null;
-    const numTp = tp !== undefined && tp !== null && tp !== '' && parseFloat(tp) > 0 ? parseFloat(tp) : null;
+    // 7. Mandatory Stop-Loss (SL) and Take-Profit (TP)
+    const numSl = sl !== undefined && sl !== null && sl !== '' ? parseFloat(sl) : null;
+    const numTp = tp !== undefined && tp !== null && tp !== '' ? parseFloat(tp) : null;
 
-    // 8. Create LivePosition so user immediately sees their open position in "Live Positions" tab with real-time PnL!
+    if (!numTp || isNaN(numTp) || numTp <= 0 || !numSl || isNaN(numSl) || numSl <= 0) {
+      res.status(400).json({
+        success: false,
+        error: 'Take Profit (TP) and Stop Loss (SL) are mandatory to open a trade.',
+      });
+      return;
+    }
+
+    // 8. Validate TP & SL limits: Maximum 20% of account balance in dollar profit/risk
+    const maxTpSlDollar = Number((user.availableBalance * 0.20).toFixed(2));
+    const sizeInCoin = (numMargin * leverage) / numEntry;
+
+    let expectedTpDollar = 0;
+    let expectedSlDollar = 0;
+
+    if (dir === 'LONG') {
+      if (numTp <= numEntry) {
+        res.status(400).json({ success: false, error: 'For LONG positions, Take Profit (TP) must be higher than Entry Price.' });
+        return;
+      }
+      if (numSl >= numEntry) {
+        res.status(400).json({ success: false, error: 'For LONG positions, Stop Loss (SL) must be lower than Entry Price.' });
+        return;
+      }
+      expectedTpDollar = (numTp - numEntry) * sizeInCoin;
+      expectedSlDollar = (numEntry - numSl) * sizeInCoin;
+    } else {
+      if (numTp >= numEntry) {
+        res.status(400).json({ success: false, error: 'For SHORT positions, Take Profit (TP) must be lower than Entry Price.' });
+        return;
+      }
+      if (numSl <= numEntry) {
+        res.status(400).json({ success: false, error: 'For SHORT positions, Stop Loss (SL) must be higher than Entry Price.' });
+        return;
+      }
+      expectedTpDollar = (numEntry - numTp) * sizeInCoin;
+      expectedSlDollar = (numSl - numEntry) * sizeInCoin;
+    }
+
+    if (expectedTpDollar > maxTpSlDollar + 0.05) {
+      res.status(400).json({
+        success: false,
+        error: `Take Profit exceeds maximum limit. Max profit target cannot exceed 20% of balance (Max +$${maxTpSlDollar.toFixed(2)}, entered target: +$${expectedTpDollar.toFixed(2)}).`,
+      });
+      return;
+    }
+
+    if (expectedSlDollar > maxTpSlDollar + 0.05) {
+      res.status(400).json({
+        success: false,
+        error: `Stop Loss exceeds maximum risk limit. Max loss cannot exceed 20% of balance (Max -$${maxTpSlDollar.toFixed(2)}, entered risk: -$${expectedSlDollar.toFixed(2)}).`,
+      });
+      return;
+    }
+
+    // 9. Create LivePosition so user immediately sees their open position in "Live Positions" tab with real-time PnL!
     await prisma.livePosition.create({
       data: {
         userId,
@@ -395,11 +569,11 @@ router.post('/order-requests', async (req: Request, res: Response) => {
         tp: numTp,
         sl: numSl,
         status: 'OPEN',
-        notes: 'Piyasa Emri Gerçekleşti',
+        notes: 'Market Execution',
       },
     });
 
-    // 9. Create OrderRequest directly as ACTIVE
+    // 10. Create OrderRequest directly as ACTIVE
     const order = await prisma.orderRequest.create({
       data: {
         userId,
@@ -413,13 +587,13 @@ router.post('/order-requests', async (req: Request, res: Response) => {
         status: 'ACTIVE',
         binanceStatus: 'LOGGED',
         reviewedById: 'auto-system',
-        notes: 'Piyasa Emri Gerçekleşti',
+        notes: 'Market Executed',
       },
     });
 
-    // 10. Send instant Telegram alert to owner
+    // 11. Send instant Telegram alert to owner
     try {
-      TelegramService.notifyNewOrder(order, user).catch(() => {});
+      await TelegramService.notifyNewOrder(order, user);
     } catch (notifyErr: any) {
       console.warn('[Order Notification Warning]:', notifyErr.message);
     }

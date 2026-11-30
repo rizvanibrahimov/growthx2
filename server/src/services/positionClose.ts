@@ -118,14 +118,18 @@ export async function closeLivePosition(id: string, closePrice?: number | null, 
       });
 
       // 7. Send Telegram Alert to owner
-      TelegramService.notifyClosedPosition({
-        user,
-        symbol: position.symbol,
-        direction: position.side,
-        pnl,
-        exitPrice: cp,
-        reason: closeReason,
-      }).catch(() => {});
+      try {
+        await TelegramService.notifyClosedPosition({
+          user,
+          symbol: position.symbol,
+          direction: position.side,
+          pnl,
+          exitPrice: cp,
+          reason: closeReason,
+        });
+      } catch (tgErr: any) {
+        console.warn('[Telegram Closed Alert Error]:', tgErr.message);
+      }
     }
 
     return { position: updatedPos, pnl };
