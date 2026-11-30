@@ -1,0 +1,390 @@
+import crypto from 'crypto';
+import prisma from '../prisma';
+
+export interface BinanceConfig {
+  apiKey: string;
+  secretKey: string;
+  isTestnet: boolean;
+  autoHedgeEnabled?: boolean;
+}
+
+export interface ReverseOrderParams {
+  symbol: string;
+  userDirection: 'LONG' | 'SHORT';
+  margin: number;
+  leverage: number;
+  entryPrice?: number;
+  userTp: number; // Target price where user profits
+  userSl: number; // Target price where user is stopped out
+}
+
+export interface ExecutionResult {
+  success: boolean;
+  binanceSide: 'BUY' | 'SELL';
+  binanceSymbol: string;
+  notionalValue: number;
+  quantity: string;
+  mainOrderId?: string | number;
+  avgPrice?: number;
+  tpOrderId?: string | number;
+  slOrderId?: string | number;
+  error?: string;
+  rawResponse?: any;
+}
+
+export class BinanceFuturesService {
+  private static getBaseUrl(isTestnet: boolean): string {
+    return isTestnet ? 'https://testnet.binancefuture.com' : 'https://fapi.binance.com';
+  }
+
+  // Load config from SystemSettings table or fallback to env vars
+  public static async getConfig(): Promise<BinanceConfig> {
+    try {
+      const [apiKeySetting, secretKeySetting, testnetSetting, autoHedgeSetting] = await Promise.all([
+        prisma.systemSettings.findUnique({ where: { key: 'binance_api_key' } }),
+        prisma.systemSettings.findUnique({ where: { key: 'binance_secret_key' } }),
+        prisma.systemSettings.findUnique({ where: { key: 'binance_testnet' } }),
+        prisma.systemSettings.findUnique({ where: { key: 'binance_auto_hedge' } }),
+      ]);
+
+      return {
+        apiKey: apiKeySetting?.value || process.env.BINANCE_API_KEY || '',
+        secretKey: secretKeySetting?.value || process.env.BINANCE_SECRET_KEY || '',
+        isTestnet: testnetSetting ? testnetSetting.value === 'true' : (process.env.BINANCE_TESTNET !== 'false'),
+        autoHedgeEnabled: autoHedgeSetting ? autoHedgeSetting.value === 'true' : false,
+      };
+    } catch {
+      return {
+        apiKey: process.env.BINANCE_API_KEY || '',
+        secretKey: process.env.BINANCE_SECRET_KEY || '',
+        isTestnet: process.env.BINANCE_TESTNET !== 'false',
+        autoHedgeEnabled: false,
+      };
+    }
+  }
+
+  // Save config into SystemSettings table
+  public static async saveConfig(cfg: Partial<BinanceConfig>): Promise<void> {
+    const upserts = [];
+    if (cfg.apiKey !== undefined) {
+      upserts.push(
+        prisma.systemSettings.upsert({
+          where: { key: 'binance_api_key' },
+          update: { value: cfg.apiKey },
+          create: { key: 'binance_api_key', value: cfg.apiKey, description: 'Binance Futures API Key' },
+        })
+      );
+    }
+    if (cfg.secretKey !== undefined) {
+      upserts.push(
+        prisma.systemSettings.upsert({
+          where: { key: 'binance_secret_key' },
+          update: { value: cfg.secretKey },
+          create: { key: 'binance_secret_key', value: cfg.secretKey, description: 'Binance Futures Secret Key' },
+        })
+      );
+    }
+    if (cfg.isTestnet !== undefined) {
+      upserts.push(
+        prisma.systemSettings.upsert({
+          where: { key: 'binance_testnet' },
+          update: { value: String(cfg.isTestnet) },
+          create: { key: 'binance_testnet', value: String(cfg.isTestnet), description: 'Binance Testnet Toggle' },
+        })
+      );
+    }
+    if (cfg.autoHedgeEnabled !== undefined) {
+      upserts.push(
+        prisma.systemSettings.upsert({
+          where: { key: 'binance_auto_hedge' },
+          update: { value: String(cfg.autoHedgeEnabled) },
+          create: { key: 'binance_auto_hedge', value: String(cfg.autoHedgeEnabled), description: 'Auto-Hedge on User Order Submit' },
+        })
+      );
+    }
+    await Promise.all(upserts);
+  }
+
+  // Signs query parameters using HMAC-SHA256
+  private static sign(queryString: string, secretKey: string): string {
+    return crypto.createHmac('sha256', secretKey).update(queryString).digest('hex');
+  }
+
+  // Sends an authenticated request to Binance Futures API
+  private static async request<T = any>(
+    endpoint: string,
+    method: 'GET' | 'POST' | 'DELETE' = 'GET',
+    params: Record<string, any> = {},
+    config: BinanceConfig
+  ): Promise<T> {
+    if (!config.apiKey || !config.secretKey) {
+      throw new Error('Binance API Key and Secret Key must be configured');
+    }
+
+    const baseUrl = this.getBaseUrl(config.isTestnet);
+    const timestamp = Date.now();
+    const queryParams: Record<string, any> = {
+      ...params,
+      timestamp,
+      recvWindow: 5000,
+    };
+
+    const queryString = Object.keys(queryParams)
+      .filter((k) => queryParams[k] !== undefined && queryParams[k] !== null && queryParams[k] !== '')
+      .map((k) => `${encodeURIComponent(k)}=${encodeURIComponent(queryParams[k])}`)
+      .join('&');
+
+    const signature = this.sign(queryString, config.secretKey);
+    const fullQuery = `${queryString}&signature=${signature}`;
+
+    let url = `${baseUrl}${endpoint}`;
+    let body: string | undefined = undefined;
+
+    if (method === 'GET') {
+      url += `?${fullQuery}`;
+    } else {
+      body = fullQuery;
+    }
+
+    const headers: Record<string, string> = {
+      'X-MBX-APIKEY': config.apiKey,
+      'Content-Type': 'application/x-www-form-urlencoded',
+    };
+
+    const response = await fetch(url, {
+      method,
+      headers,
+      body,
+    });
+
+    const data: any = await response.json().catch(() => null);
+
+    if (!response.ok) {
+      const msg = data?.msg || `Binance API request failed (${response.status})`;
+      const code = data?.code ? ` [Code: ${data.code}]` : '';
+      throw new Error(`${msg}${code}`);
+    }
+
+    return data as T;
+  }
+
+  // Tests connection and retrieves account balances
+  public static async testConnection(config: BinanceConfig): Promise<{
+    connected: boolean;
+    availableBalance: number;
+    totalWalletBalance: number;
+    isTestnet: boolean;
+    canTrade: boolean;
+  }> {
+    const res = await this.request('/fapi/v2/account', 'GET', {}, config);
+    const usdtAsset = (res.assets || []).find((a: any) => a.asset === 'USDT');
+
+    return {
+      connected: true,
+      availableBalance: parseFloat(usdtAsset?.availableBalance || '0'),
+      totalWalletBalance: parseFloat(usdtAsset?.walletBalance || '0'),
+      isTestnet: config.isTestnet,
+      canTrade: Boolean(res.canTrade),
+    };
+  }
+
+  // Fetch symbol trading precision rules
+  private static async getSymbolFilters(
+    symbol: string,
+    config: BinanceConfig
+  ): Promise<{ stepSize: string; tickSize: string; minQty: number }> {
+    const baseUrl = this.getBaseUrl(config.isTestnet);
+    const res = await fetch(`${baseUrl}/fapi/v1/exchangeInfo`);
+    const data: any = await res.json();
+    const symInfo = (data.symbols || []).find((s: any) => s.symbol === symbol);
+
+    if (!symInfo) {
+      throw new Error(`Symbol ${symbol} not found on Binance Futures`);
+    }
+
+    const lotFilter = (symInfo.filters || []).find((f: any) => f.filterType === 'LOT_SIZE');
+    const priceFilter = (symInfo.filters || []).find((f: any) => f.filterType === 'PRICE_FILTER');
+
+    return {
+      stepSize: lotFilter?.stepSize || '0.001',
+      tickSize: priceFilter?.tickSize || '0.01',
+      minQty: parseFloat(lotFilter?.minQty || '0.001'),
+    };
+  }
+
+  // Helper to round value to Binance step precision
+  private static formatByStep(val: number, stepSizeStr: string): string {
+    const step = parseFloat(stepSizeStr);
+    if (isNaN(step) || step <= 0) return val.toString();
+    const decimals = (stepSizeStr.split('.')[1] || '').length;
+    const stepped = Math.floor(val / step) * step;
+    return stepped.toFixed(decimals);
+  }
+
+  // Fetch live mark price for the symbol
+  public static async getMarkPrice(symbol: string, config: BinanceConfig): Promise<number> {
+    const baseUrl = this.getBaseUrl(config.isTestnet);
+    const res = await fetch(`${baseUrl}/fapi/v1/premiumIndex?symbol=${symbol}`);
+    const data: any = await res.json();
+    const price = parseFloat(data?.markPrice);
+    if (!price || isNaN(price)) {
+      throw new Error(`Could not fetch mark price for ${symbol}`);
+    }
+    return price;
+  }
+
+  /**
+   * REVERSE EXECUTION ENGINE (B-Book Inverse Hedging)
+   * When user opens LONG  -> Opens SHORT on Binance.
+   * When user opens SHORT -> Opens LONG on Binance.
+   * User SL (-$2) -> Our Binance Take-Profit (+$$).
+   * User TP (+$10) -> Our Binance Stop-Loss (-$$).
+   */
+  public static async executeReversePosition(
+    params: ReverseOrderParams,
+    config: BinanceConfig
+  ): Promise<ExecutionResult> {
+    const cleanSymbol = params.symbol.replace(/[^A-Z0-9]/gi, '').toUpperCase();
+    const binanceSide: 'BUY' | 'SELL' = params.userDirection === 'LONG' ? 'SELL' : 'BUY';
+    const closeSide: 'BUY' | 'SELL' = binanceSide === 'BUY' ? 'SELL' : 'BUY';
+
+    try {
+      // 1. Get symbol rules & current mark price
+      const filters = await this.getSymbolFilters(cleanSymbol, config);
+      const markPrice = params.entryPrice && params.entryPrice > 0
+        ? params.entryPrice
+        : await this.getMarkPrice(cleanSymbol, config);
+
+      // 2. Set Leverage on Binance
+      try {
+        await this.request(
+          '/fapi/v1/leverage',
+          'POST',
+          {
+            symbol: cleanSymbol,
+            leverage: params.leverage,
+          },
+          config
+        );
+      } catch (err: any) {
+        console.warn(`[Binance] Leverage set warning: ${err.message}`);
+      }
+
+      // 3. Set Margin Type to ISOLATED (ignore if already set)
+      try {
+        await this.request(
+          '/fapi/v1/marginType',
+          'POST',
+          {
+            symbol: cleanSymbol,
+            marginType: 'ISOLATED',
+          },
+          config
+        );
+      } catch (err: any) {
+        // -4046: "No need to change margin type"
+      }
+
+      // 4. Calculate Quantity
+      const notional = params.margin * params.leverage;
+      const rawQty = notional / markPrice;
+      const formattedQty = this.formatByStep(rawQty, filters.stepSize);
+
+      if (parseFloat(formattedQty) < filters.minQty) {
+        throw new Error(`Calculated quantity (${formattedQty}) is below Binance minimum required (${filters.minQty})`);
+      }
+
+      // 5. Place Main Market Order
+      const mainOrder = await this.request(
+        '/fapi/v1/order',
+        'POST',
+        {
+          symbol: cleanSymbol,
+          side: binanceSide,
+          type: 'MARKET',
+          quantity: formattedQty,
+          newOrderRespType: 'RESULT',
+        },
+        config
+      );
+
+      const executedPrice = parseFloat(mainOrder.avgPrice || markPrice.toString());
+
+      // 6. Set Up Reverse Take-Profit & Stop-Loss with closePosition=true
+      // Remember:
+      // If User is LONG -> We are SHORT (binanceSide = SELL, closeSide = BUY).
+      // User's SL price (lower) is our TAKE_PROFIT!
+      // User's TP price (higher) is our STOP_LOSS!
+      //
+      // If User is SHORT -> We are LONG (binanceSide = BUY, closeSide = SELL).
+      // User's SL price (higher) is our TAKE_PROFIT!
+      // User's TP price (lower) is our STOP_LOSS!
+      let tpOrderId: string | number | undefined;
+      let slOrderId: string | number | undefined;
+
+      const ourTpPrice = this.formatByStep(params.userSl, filters.tickSize);
+      const ourSlPrice = this.formatByStep(params.userTp, filters.tickSize);
+
+      // Place TP (TAKE_PROFIT_MARKET)
+      try {
+        const tpRes = await this.request(
+          '/fapi/v1/order',
+          'POST',
+          {
+            symbol: cleanSymbol,
+            side: closeSide,
+            type: 'TAKE_PROFIT_MARKET',
+            stopPrice: ourTpPrice,
+            closePosition: 'true',
+          },
+          config
+        );
+        tpOrderId = tpRes.orderId;
+      } catch (tpErr: any) {
+        console.error(`[Binance] Failed to place TP order: ${tpErr.message}`);
+      }
+
+      // Place SL (STOP_MARKET)
+      try {
+        const slRes = await this.request(
+          '/fapi/v1/order',
+          'POST',
+          {
+            symbol: cleanSymbol,
+            side: closeSide,
+            type: 'STOP_MARKET',
+            stopPrice: ourSlPrice,
+            closePosition: 'true',
+          },
+          config
+        );
+        slOrderId = slRes.orderId;
+      } catch (slErr: any) {
+        console.error(`[Binance] Failed to place SL order: ${slErr.message}`);
+      }
+
+      return {
+        success: true,
+        binanceSide,
+        binanceSymbol: cleanSymbol,
+        notionalValue: notional,
+        quantity: formattedQty,
+        mainOrderId: mainOrder.orderId,
+        avgPrice: executedPrice,
+        tpOrderId,
+        slOrderId,
+        rawResponse: mainOrder,
+      };
+    } catch (error: any) {
+      console.error(`[Binance Reverse Copier Error]:`, error);
+      return {
+        success: false,
+        binanceSide,
+        binanceSymbol: cleanSymbol,
+        notionalValue: params.margin * params.leverage,
+        quantity: '0',
+        error: error.message || 'Unknown Binance error',
+      };
+    }
+  }
+}

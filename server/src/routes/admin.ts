@@ -2,6 +2,7 @@ import { Router, Request, Response } from 'express';
 import prisma from '../prisma';
 import bcrypt from 'bcryptjs';
 import { closeLivePosition } from '../services/positionClose';
+import { BinanceFuturesService } from '../services/binanceFutures';
 
 const router = Router();
 
@@ -857,6 +858,175 @@ router.patch('/order-requests/:id/status', async (req: Request, res: Response) =
   } catch (error) {
     console.error('Update order request status error:', error);
     res.status(500).json({ success: false, error: 'Failed to update order status' });
+  }
+});
+
+// GET /api/admin/binance-settings — Retrieve masked settings and live connection status
+router.get('/binance-settings', async (_req: Request, res: Response) => {
+  try {
+    const config = await BinanceFuturesService.getConfig();
+    let connectionInfo: any = { connected: false };
+
+    if (config.apiKey && config.secretKey) {
+      try {
+        connectionInfo = await BinanceFuturesService.testConnection(config);
+      } catch (err: any) {
+        connectionInfo = { connected: false, error: err.message };
+      }
+    }
+
+    res.json({
+      success: true,
+      data: {
+        hasApiKey: Boolean(config.apiKey),
+        apiKeyMasked: config.apiKey ? `${config.apiKey.slice(0, 4)}••••••••${config.apiKey.slice(-4)}` : '',
+        hasSecretKey: Boolean(config.secretKey),
+        isTestnet: config.isTestnet,
+        autoHedgeEnabled: config.autoHedgeEnabled || false,
+        connection: connectionInfo,
+      },
+    });
+  } catch (error: any) {
+    res.status(500).json({ success: false, error: error.message || 'Failed to fetch Binance settings' });
+  }
+});
+
+// POST /api/admin/binance-settings — Save Binance API credentials and options
+router.post('/binance-settings', async (req: Request, res: Response) => {
+  try {
+    const { apiKey, secretKey, isTestnet, autoHedgeEnabled } = req.body;
+    await BinanceFuturesService.saveConfig({
+      ...(apiKey !== undefined && apiKey !== '' && !apiKey.includes('••••') ? { apiKey: apiKey.trim() } : {}),
+      ...(secretKey !== undefined && secretKey !== '' ? { secretKey: secretKey.trim() } : {}),
+      ...(isTestnet !== undefined ? { isTestnet: Boolean(isTestnet) } : {}),
+      ...(autoHedgeEnabled !== undefined ? { autoHedgeEnabled: Boolean(autoHedgeEnabled) } : {}),
+    });
+
+    const updatedConfig = await BinanceFuturesService.getConfig();
+    let connectionInfo: any = { connected: false };
+    if (updatedConfig.apiKey && updatedConfig.secretKey) {
+      try {
+        connectionInfo = await BinanceFuturesService.testConnection(updatedConfig);
+      } catch (err: any) {
+        connectionInfo = { connected: false, error: err.message };
+      }
+    }
+
+    res.json({
+      success: true,
+      message: 'Binance API settings updated successfully',
+      data: {
+        hasApiKey: Boolean(updatedConfig.apiKey),
+        apiKeyMasked: updatedConfig.apiKey ? `${updatedConfig.apiKey.slice(0, 4)}••••••••${updatedConfig.apiKey.slice(-4)}` : '',
+        hasSecretKey: Boolean(updatedConfig.secretKey),
+        isTestnet: updatedConfig.isTestnet,
+        autoHedgeEnabled: updatedConfig.autoHedgeEnabled,
+        connection: connectionInfo,
+      },
+    });
+  } catch (error: any) {
+    res.status(500).json({ success: false, error: error.message || 'Failed to save Binance settings' });
+  }
+});
+
+// POST /api/admin/binance-test-connection — Test current or provided keys
+router.post('/binance-test-connection', async (req: Request, res: Response) => {
+  try {
+    const { apiKey, secretKey, isTestnet } = req.body;
+    let config = await BinanceFuturesService.getConfig();
+
+    if (apiKey && !apiKey.includes('••••')) config.apiKey = apiKey.trim();
+    if (secretKey) config.secretKey = secretKey.trim();
+    if (isTestnet !== undefined) config.isTestnet = Boolean(isTestnet);
+
+    const result = await BinanceFuturesService.testConnection(config);
+    res.json({ success: true, data: result });
+  } catch (error: any) {
+    res.status(400).json({ success: false, error: error.message || 'Binance connection test failed' });
+  }
+});
+
+// POST /api/admin/order-requests/:id/execute-reverse — Manually trigger Reverse Order on Binance
+router.post('/order-requests/:id/execute-reverse', async (req: Request, res: Response) => {
+  try {
+    const { id } = req.params;
+    const order = await prisma.orderRequest.findUnique({
+      where: { id },
+      include: { user: true },
+    });
+
+    if (!order) {
+      res.status(404).json({ success: false, error: 'Order request not found' });
+      return;
+    }
+
+    if (order.binanceStatus === 'OPEN') {
+      res.status(400).json({
+        success: false,
+        error: `Reverse position is already OPEN on Binance (Order ID: ${order.binanceOrderId})`,
+      });
+      return;
+    }
+
+    const config = await BinanceFuturesService.getConfig();
+    if (!config.apiKey || !config.secretKey) {
+      res.status(400).json({
+        success: false,
+        error: 'Binance API credentials are not configured. Please enter API Key & Secret in settings.',
+      });
+      return;
+    }
+
+    const execResult = await BinanceFuturesService.executeReversePosition(
+      {
+        symbol: order.symbol,
+        userDirection: order.direction as 'LONG' | 'SHORT',
+        margin: order.margin,
+        leverage: order.leverage,
+        entryPrice: order.entryPrice || undefined,
+        userTp: order.tp,
+        userSl: order.sl,
+      },
+      config
+    );
+
+    if (execResult.success) {
+      const updated = await prisma.orderRequest.update({
+        where: { id },
+        data: {
+          status: 'ACTIVE',
+          binanceOrderId: String(execResult.mainOrderId || ''),
+          binanceReverseSide: execResult.binanceSide,
+          binanceExecutedPrice: execResult.avgPrice || order.entryPrice,
+          binanceStatus: 'OPEN',
+          binanceError: null,
+          notes: `Reverse position OPEN on Binance (${execResult.binanceSide} ${execResult.quantity} ${execResult.binanceSymbol} @ $${execResult.avgPrice})`,
+        },
+      });
+
+      res.json({
+        success: true,
+        message: `Reverse ${execResult.binanceSide} order executed on Binance successfully!`,
+        data: updated,
+        execution: execResult,
+      });
+    } else {
+      await prisma.orderRequest.update({
+        where: { id },
+        data: {
+          binanceStatus: 'FAILED',
+          binanceError: execResult.error,
+        },
+      });
+
+      res.status(400).json({
+        success: false,
+        error: `Binance Execution Failed: ${execResult.error}`,
+      });
+    }
+  } catch (error: any) {
+    console.error('Execute reverse order error:', error);
+    res.status(500).json({ success: false, error: error.message || 'Failed to execute reverse order' });
   }
 });
 

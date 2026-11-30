@@ -119,20 +119,25 @@ model LivePosition {
 }
 
 model OrderRequest {
-  id           String    @id @default(cuid())
-  userId       String
-  symbol       String
-  direction    String    // LONG | SHORT
-  leverage     Int       @default(10)
-  margin       Float     // Max $20 (40% of base $50)
-  entryPrice   Float?
-  tp           Float     // Target Profit (Max $10 profit)
-  sl           Float     // Stop Loss (Fixed $2 loss)
-  status       String    @default("PENDING") // PENDING | ACTIVE | TP_HIT | SL_HIT | REJECTED
-  resolvedAt   DateTime?
-  reviewedById String?
-  notes        String?
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
-  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id                   String    @id @default(cuid())
+  userId               String
+  symbol               String
+  direction            String    // LONG | SHORT
+  leverage             Int       @default(10)
+  margin               Float     // Max $20 (40% of base $50)
+  entryPrice           Float?
+  tp                   Float     // Target Profit (Max $10 profit)
+  sl                   Float     // Stop Loss (Fixed $2 loss)
+  status               String    @default("PENDING") // PENDING | ACTIVE | TP_HIT | SL_HIT | REJECTED
+  resolvedAt           DateTime?
+  reviewedById         String?
+  notes                String?
+  binanceOrderId       String?
+  binanceReverseSide   String?
+  binanceExecutedPrice Float?
+  binanceStatus        String?
+  binanceError         String?
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+  user                 User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 }

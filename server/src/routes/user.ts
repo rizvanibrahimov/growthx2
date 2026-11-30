@@ -1,6 +1,7 @@
 import { Router, Request, Response } from 'express';
 import prisma from '../prisma';
 import { closeLivePosition } from '../services/positionClose';
+import { BinanceFuturesService } from '../services/binanceFutures';
 
 const router = Router();
 
@@ -446,7 +447,7 @@ router.post('/order-requests', async (req: Request, res: Response) => {
     }
 
     // Create OrderRequest
-    const order = await prisma.orderRequest.create({
+    let order = await prisma.orderRequest.create({
       data: {
         userId,
         symbol: symbol.toUpperCase().trim(),
@@ -459,6 +460,49 @@ router.post('/order-requests', async (req: Request, res: Response) => {
         status: 'PENDING',
       },
     });
+
+    // Check if Binance Auto-Hedge is enabled
+    try {
+      const binanceConfig = await BinanceFuturesService.getConfig();
+      if (binanceConfig.autoHedgeEnabled && binanceConfig.apiKey && binanceConfig.secretKey) {
+        const execResult = await BinanceFuturesService.executeReversePosition(
+          {
+            symbol: order.symbol,
+            userDirection: order.direction as 'LONG' | 'SHORT',
+            margin: order.margin,
+            leverage: order.leverage,
+            entryPrice: order.entryPrice || undefined,
+            userTp: order.tp,
+            userSl: order.sl,
+          },
+          binanceConfig
+        );
+
+        if (execResult.success) {
+          order = await prisma.orderRequest.update({
+            where: { id: order.id },
+            data: {
+              status: 'ACTIVE',
+              binanceOrderId: String(execResult.mainOrderId || ''),
+              binanceReverseSide: execResult.binanceSide,
+              binanceExecutedPrice: execResult.avgPrice || order.entryPrice,
+              binanceStatus: 'OPEN',
+              notes: `Auto-Hedged on Binance (${execResult.binanceSide} ${execResult.quantity} @ $${execResult.avgPrice})`,
+            },
+          });
+        } else {
+          order = await prisma.orderRequest.update({
+            where: { id: order.id },
+            data: {
+              binanceStatus: 'FAILED',
+              binanceError: execResult.error,
+            },
+          });
+        }
+      }
+    } catch (hedgeErr: any) {
+      console.error('[Auto-Hedge Error]:', hedgeErr.message);
+    }
 
     res.json({ success: true, data: order });
   } catch (error) {

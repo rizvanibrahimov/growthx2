@@ -4,7 +4,7 @@ import toast from 'react-hot-toast';
 import { 
   Users, UserPlus, DollarSign, CheckCircle, 
   XCircle, Clock, TrendingUp, RefreshCw, ChevronRight, Activity, ArrowUpRight, ArrowDownRight,
-  Trash2, AlertTriangle, Plus, History, X
+  Trash2, AlertTriangle, Plus, History, X, Zap, Settings, ShieldCheck, ArrowRightLeft
 } from 'lucide-react';
 import { LivePositionsView } from '../components/LivePositionsView';
 import { LivePositionModal } from '../components/LivePositionModal';
@@ -17,6 +17,19 @@ export const AdminDashboard: React.FC = () => {
   const [orderRequests, setOrderRequests] = useState<any[]>([]);
   const [selectedUser, setSelectedUser] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+
+  // Binance Reverse Copier states
+  const [showBinanceModal, setShowBinanceModal] = useState(false);
+  const [binanceSettings, setBinanceSettings] = useState<any>(null);
+  const [binanceForm, setBinanceForm] = useState({
+    apiKey: '',
+    secretKey: '',
+    isTestnet: true,
+    autoHedgeEnabled: false,
+  });
+  const [testingBinance, setTestingBinance] = useState(false);
+  const [savingBinance, setSavingBinance] = useState(false);
+  const [executingOrderId, setExecutingOrderId] = useState<string | null>(null);
 
   // Modals
   const [showAddUser, setShowAddUser] = useState(false);
@@ -44,6 +57,71 @@ export const AdminDashboard: React.FC = () => {
     notes: 'VIP Trade Signal'
   });
 
+  const fetchBinanceSettings = async () => {
+    try {
+      const res = await API.get('/admin/binance-settings');
+      if (res.data.success) {
+        setBinanceSettings(res.data.data);
+        setBinanceForm({
+          apiKey: res.data.data.apiKeyMasked || '',
+          secretKey: '',
+          isTestnet: res.data.data.isTestnet,
+          autoHedgeEnabled: res.data.data.autoHedgeEnabled || false,
+        });
+      }
+    } catch {
+      // silent
+    }
+  };
+
+  const handleTestBinance = async () => {
+    setTestingBinance(true);
+    try {
+      const res = await API.post('/admin/binance-test-connection', binanceForm);
+      if (res.data.success) {
+        toast.success(`Binance Connected! Balance: $${res.data.data.availableBalance.toFixed(2)} USDT (${res.data.data.isTestnet ? 'Testnet' : 'Live'})`);
+        fetchBinanceSettings();
+      }
+    } catch (err: any) {
+      toast.error(err.response?.data?.error || 'Connection failed');
+    } finally {
+      setTestingBinance(false);
+    }
+  };
+
+  const handleSaveBinance = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingBinance(true);
+    try {
+      const res = await API.post('/admin/binance-settings', binanceForm);
+      if (res.data.success) {
+        toast.success('Binance settings saved!');
+        setBinanceSettings(res.data.data);
+        setShowBinanceModal(false);
+      }
+    } catch (err: any) {
+      toast.error(err.response?.data?.error || 'Failed to save settings');
+    } finally {
+      setSavingBinance(false);
+    }
+  };
+
+  const handleExecuteReverse = async (orderId: string) => {
+    setExecutingOrderId(orderId);
+    try {
+      const res = await API.post(`/admin/order-requests/${orderId}/execute-reverse`);
+      if (res.data.success) {
+        toast.success(res.data.message || 'Reverse order executed on Binance!');
+        fetchData();
+        fetchBinanceSettings();
+      }
+    } catch (err: any) {
+      toast.error(err.response?.data?.error || 'Failed to execute reverse order on Binance');
+    } finally {
+      setExecutingOrderId(null);
+    }
+  };
+
   const fetchData = async () => {
     try {
       const [usersRes, withRes, ordersRes] = await Promise.all([
@@ -58,6 +136,7 @@ export const AdminDashboard: React.FC = () => {
         const updated = usersRes.data.data.find((u: any) => u.id === selectedUser.id);
         if (updated) setSelectedUser(updated);
       }
+      fetchBinanceSettings();
     } catch (err) {
       toast.error('Failed to load admin data');
     } finally {
@@ -356,7 +435,23 @@ export const AdminDashboard: React.FC = () => {
           <h1 className="text-2xl font-bold text-white tracking-tight">Administrator Terminal</h1>
           <p className="text-xs text-gray-400 mt-1">Manage investor balances, record trading outcomes, and approve payouts</p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            onClick={() => setShowBinanceModal(true)}
+            className={`flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-semibold border transition shadow-sm ${
+              binanceSettings?.connection?.connected
+                ? 'bg-amber-500/10 text-amber-300 border-amber-500/40 hover:bg-amber-500/20'
+                : 'bg-[#12131a] text-gray-300 border-[#1e2030] hover:text-white hover:border-gray-500'
+            }`}
+          >
+            <Zap className={`w-4 h-4 ${binanceSettings?.connection?.connected ? 'text-amber-400 fill-amber-400' : 'text-gray-400'}`} />
+            <span>
+              {binanceSettings?.connection?.connected
+                ? `Binance ${binanceSettings.isTestnet ? 'Testnet' : 'Live'}: $${(binanceSettings.connection.availableBalance || 0).toFixed(0)}`
+                : 'Binance Hedging'}
+            </span>
+            <Settings className="w-3.5 h-3.5 text-gray-400 ml-0.5" />
+          </button>
           <button
             onClick={() => setShowAddUser(true)}
             className="flex items-center gap-2 bg-blue-600 hover:bg-blue-500 text-white font-medium px-4 py-2.5 rounded-xl text-xs transition shadow-lg shadow-blue-600/20"
@@ -410,6 +505,33 @@ export const AdminDashboard: React.FC = () => {
                       <span className="text-rose-400">SL: <b>${ord.sl}</b> (-$2)</span>
                     </div>
 
+                    {/* REVERSE HEDGING ACTION STRIP */}
+                    <div className="flex flex-wrap items-center gap-2 mt-2 pt-1.5 border-t border-[#181c2b] text-[10px]">
+                      <span className="text-gray-400 font-medium flex items-center gap-1">
+                        <ArrowRightLeft className="w-3 h-3 text-amber-400" />
+                        Reverse Hedging:
+                      </span>
+                      <span className={`font-mono font-bold px-1.5 py-0.5 rounded border ${
+                        ord.direction === 'LONG'
+                          ? 'bg-rose-500/15 text-rose-300 border-rose-500/30'
+                          : 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                      }`}>
+                        Binance {ord.direction === 'LONG' ? 'SHORT' : 'LONG'} (${(ord.margin * ord.leverage).toFixed(0)} USDT)
+                      </span>
+
+                      {ord.binanceStatus === 'OPEN' ? (
+                        <span className="bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 px-2 py-0.5 rounded font-mono font-bold flex items-center gap-1">
+                          <CheckCircle className="w-3 h-3" /> Live on Binance #{ord.binanceOrderId} @ ${ord.binanceExecutedPrice}
+                        </span>
+                      ) : ord.binanceStatus === 'FAILED' ? (
+                        <span className="bg-rose-500/20 text-rose-400 border border-rose-500/40 px-2 py-0.5 rounded font-mono font-bold flex items-center gap-1" title={ord.binanceError}>
+                          <AlertTriangle className="w-3 h-3" /> Failed: {ord.binanceError?.slice(0, 30)}...
+                        </span>
+                      ) : (
+                        <span className="text-gray-500 font-mono">Not placed on Binance yet</span>
+                      )}
+                    </div>
+
                     <div className="text-[10px] text-gray-500 mt-1 font-mono">
                       Submitted: {new Date(ord.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })}
                       {ord.status === 'ACTIVE' && <span className="ml-2 text-blue-400 font-bold">• Active in Market</span>}
@@ -417,6 +539,18 @@ export const AdminDashboard: React.FC = () => {
                   </div>
 
                   <div className="flex flex-wrap items-center gap-1.5 self-end lg:self-auto">
+                    {/* 1-CLICK REVERSE EXECUTION ON BINANCE */}
+                    {ord.binanceStatus !== 'OPEN' && (
+                      <button
+                        onClick={() => handleExecuteReverse(ord.id)}
+                        disabled={executingOrderId === ord.id}
+                        className="bg-gradient-to-r from-amber-500 to-orange-500 hover:brightness-110 text-black font-extrabold px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition text-xs shadow-md shadow-amber-500/20 disabled:opacity-50"
+                        title="Open exact reverse trade on Binance Futures with auto TP/SL"
+                      >
+                        <Zap className="w-3.5 h-3.5 fill-black" />
+                        {executingOrderId === ord.id ? 'Placing Reverse...' : '⚡ Execute Reverse (Binance)'}
+                      </button>
+                    )}
                     {ord.status === 'PENDING' && (
                       <button
                         onClick={() => handleOrderStatus(ord.id, 'ACTIVE')}
@@ -1171,6 +1305,175 @@ export const AdminDashboard: React.FC = () => {
                 Close
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL 7: BINANCE REVERSE COPIER SETTINGS */}
+      {showBinanceModal && (
+        <div className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+          <div className="bg-[#12131a] border border-[#262a40] rounded-2xl max-w-lg w-full p-5 sm:p-6 space-y-4 shadow-2xl relative">
+            <button
+              onClick={() => setShowBinanceModal(false)}
+              className="absolute top-4 right-4 text-gray-400 hover:text-white p-1 rounded-lg hover:bg-[#1e2230] transition"
+            >
+              <X className="w-5 h-5" />
+            </button>
+
+            <div className="flex items-center gap-2.5 pb-3 border-b border-[#1e2230]">
+              <div className="p-2 rounded-xl bg-amber-500/10 text-amber-400 border border-amber-500/30">
+                <Zap className="w-5 h-5 fill-amber-400" />
+              </div>
+              <div>
+                <h3 className="text-base font-bold text-white flex items-center gap-2">
+                  Binance Reverse Copier
+                  <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-400 font-bold">
+                    B-Book Hedging
+                  </span>
+                </h3>
+                <p className="text-xs text-gray-400">
+                  Execute exact reverse positions on your Binance Futures account
+                </p>
+              </div>
+            </div>
+
+            {/* LIVE CONNECTION STATUS BANNER */}
+            <div className={`p-3 rounded-xl border text-xs flex items-center justify-between font-mono ${
+              binanceSettings?.connection?.connected
+                ? 'bg-emerald-950/30 border-emerald-500/40 text-emerald-300'
+                : 'bg-gray-900 border-[#252a3b] text-gray-400'
+            }`}>
+              <div className="flex items-center gap-2">
+                <span className={`w-2 h-2 rounded-full ${binanceSettings?.connection?.connected ? 'bg-emerald-400 animate-pulse' : 'bg-gray-500'}`} />
+                <span>
+                  {binanceSettings?.connection?.connected
+                    ? `Connected (${binanceSettings.isTestnet ? 'Testnet' : 'Live'})`
+                    : 'Not Connected'}
+                </span>
+              </div>
+              {binanceSettings?.connection?.connected && (
+                <span className="font-bold text-white">
+                  Balance: ${binanceSettings.connection.availableBalance?.toFixed(2)} USDT
+                </span>
+              )}
+            </div>
+
+            {binanceSettings?.connection?.error && (
+              <div className="p-2.5 bg-rose-500/10 border border-rose-500/30 text-rose-400 text-xs rounded-xl flex items-center gap-1.5 font-mono">
+                <AlertTriangle className="w-4 h-4 shrink-0" />
+                <span>{binanceSettings.connection.error}</span>
+              </div>
+            )}
+
+            <form onSubmit={handleSaveBinance} className="space-y-3.5 text-xs">
+              <div>
+                <label className="text-xs text-gray-300 font-semibold block mb-1">
+                  Binance Futures API Key
+                </label>
+                <input
+                  type="text"
+                  placeholder="Paste your Binance API Key"
+                  value={binanceForm.apiKey}
+                  onChange={(e) => setBinanceForm({ ...binanceForm, apiKey: e.target.value })}
+                  className="w-full bg-[#0a0b0f] border border-[#1e2030] focus:border-amber-400 rounded-xl px-3.5 py-2.5 text-white font-mono text-xs focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="text-xs text-gray-300 font-semibold block mb-1">
+                  Binance Futures Secret Key
+                </label>
+                <input
+                  type="password"
+                  placeholder={binanceSettings?.hasSecretKey ? '•••••••••••••••• (Leave blank to keep existing)' : 'Paste your Binance Secret Key'}
+                  value={binanceForm.secretKey}
+                  onChange={(e) => setBinanceForm({ ...binanceForm, secretKey: e.target.value })}
+                  className="w-full bg-[#0a0b0f] border border-[#1e2030] focus:border-amber-400 rounded-xl px-3.5 py-2.5 text-white font-mono text-xs focus:outline-none"
+                />
+              </div>
+
+              {/* NETWORK TOGGLE: TESTNET VS PRODUCTION */}
+              <div>
+                <label className="text-xs text-gray-300 font-semibold block mb-1.5">
+                  Target Environment
+                </label>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setBinanceForm({ ...binanceForm, isTestnet: true })}
+                    className={`py-2 px-3 rounded-xl border text-xs font-bold transition flex items-center justify-center gap-1.5 ${
+                      binanceForm.isTestnet
+                        ? 'bg-amber-500/20 text-amber-300 border-amber-500/50 shadow-md shadow-amber-500/20'
+                        : 'bg-[#181a24] text-gray-400 border-[#252a3b] hover:text-white'
+                    }`}
+                  >
+                    <span>Testnet (Demo)</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setBinanceForm({ ...binanceForm, isTestnet: false })}
+                    className={`py-2 px-3 rounded-xl border text-xs font-bold transition flex items-center justify-center gap-1.5 ${
+                      !binanceForm.isTestnet
+                        ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/50 shadow-md shadow-emerald-500/20'
+                        : 'bg-[#181a24] text-gray-400 border-[#252a3b] hover:text-white'
+                    }`}
+                  >
+                    <span>Live (Real Money)</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* AUTO-HEDGE TOGGLE */}
+              <div className="bg-[#141622] border border-[#23283c] p-3 rounded-xl flex items-center justify-between gap-3">
+                <div>
+                  <div className="font-semibold text-white text-xs">Auto-Execute on Trader Submit</div>
+                  <div className="text-[11px] text-gray-400">
+                    Immediately open reverse position on Binance without manual admin click
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setBinanceForm({ ...binanceForm, autoHedgeEnabled: !binanceForm.autoHedgeEnabled })}
+                  className={`w-11 h-6 flex items-center rounded-full p-1 transition duration-300 shrink-0 ${
+                    binanceForm.autoHedgeEnabled ? 'bg-amber-500' : 'bg-gray-700'
+                  }`}
+                >
+                  <div
+                    className={`bg-white w-4 h-4 rounded-full shadow-md transform transition duration-300 ${
+                      binanceForm.autoHedgeEnabled ? 'translate-x-5' : 'translate-x-0'
+                    }`}
+                  />
+                </button>
+              </div>
+
+              <div className="flex items-center justify-between gap-2 pt-3 border-t border-[#1e2230]">
+                <button
+                  type="button"
+                  onClick={handleTestBinance}
+                  disabled={testingBinance}
+                  className="px-3 py-2 bg-[#1e2230] hover:bg-[#282d40] text-amber-300 font-semibold rounded-xl text-xs transition border border-amber-500/30 flex items-center gap-1.5 disabled:opacity-50"
+                >
+                  <ShieldCheck className="w-3.5 h-3.5" />
+                  {testingBinance ? 'Testing...' : 'Test Connection'}
+                </button>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowBinanceModal(false)}
+                    className="px-3.5 py-2 rounded-xl text-xs text-gray-400 hover:text-white bg-[#1e2030] transition"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={savingBinance}
+                    className="px-4 py-2 rounded-xl text-xs font-bold text-black bg-gradient-to-r from-amber-500 to-orange-500 hover:brightness-110 transition disabled:opacity-50 shadow-md shadow-amber-500/20"
+                  >
+                    {savingBinance ? 'Saving...' : 'Save Settings'}
+                  </button>
+                </div>
+              </div>
+            </form>
           </div>
         </div>
       )}
