@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import API from '../services/api';
 import toast from 'react-hot-toast';
-import { X, Zap, TrendingUp, TrendingDown, RefreshCw } from 'lucide-react';
+import { X, Zap, TrendingUp, TrendingDown, RefreshCw, SlidersHorizontal } from 'lucide-react';
 import { useBinancePrices, normalizeSymbol } from '../services/useBinancePrices';
 
 interface TradeOrderModalProps {
@@ -22,6 +22,8 @@ const POPULAR_COINS = [
   { sym: 'SUI', name: 'Sui' },
 ];
 
+const LEVERAGE_PRESETS = [1, 2, 5, 10, 15, 20];
+
 export const TradeOrderModal: React.FC<TradeOrderModalProps> = ({
   isOpen,
   onClose,
@@ -29,48 +31,26 @@ export const TradeOrderModal: React.FC<TradeOrderModalProps> = ({
   onSuccess,
 }) => {
   const [symbol, setSymbol] = useState('SOLUSDT');
+  const [leverage, setLeverage] = useState(10); // Manual selectable up to 20x
   const [margin, setMargin] = useState('20');
   const [entryPrice, setEntryPrice] = useState('');
-  const [tp, setTp] = useState('');
-  const [sl, setSl] = useState('');
+  const [orderType, setOrderType] = useState<'MARKET' | 'LIMIT'>('MARKET');
+  
+  // Optional TP / SL (Default OFF)
+  const [enableTpSl, setEnableTpSl] = useState(false);
+  const [tpPrice, setTpPrice] = useState('');
+  const [slPrice, setSlPrice] = useState('');
+
   const [submitting, setSubmitting] = useState(false);
   const [fetchingPrice, setFetchingPrice] = useState(false);
-  const [orderType, setOrderType] = useState<'MARKET' | 'LIMIT'>('MARKET');
 
   const activeSymbol = normalizeSymbol(symbol);
   const { prices, fetchPriceOnce } = useBinancePrices([activeSymbol]);
   const currentMarkPrice = prices[activeSymbol];
 
-  const leverage = 10; // Fixed 10x
   const ep = parseFloat(entryPrice) || currentMarkPrice || 0;
   const m = parseFloat(margin) || 20;
   const notional = m * leverage;
-
-  const formatCalcPrice = (price: number, basePrice: number): string => {
-    if (!price || price <= 0 || !isFinite(price)) return '';
-    let decimals = 2;
-    if (basePrice < 0.001) decimals = 8;
-    else if (basePrice < 1) decimals = 6;
-    else if (basePrice < 100) decimals = 4;
-    else decimals = 2;
-    return parseFloat(price.toFixed(decimals)).toString();
-  };
-
-  const updateCalculations = (baseEp: number, baseM: number, targetDir: 'LONG' | 'SHORT' = 'LONG') => {
-    if (!baseEp || baseEp <= 0 || !baseM || baseM <= 0) return;
-
-    // TP = +$10
-    const calcTp = targetDir === 'LONG'
-      ? baseEp * (1 + 10 / (baseM * leverage))
-      : baseEp * (1 - 10 / (baseM * leverage));
-    setTp(formatCalcPrice(calcTp, baseEp));
-
-    // SL = -$2
-    const calcSl = targetDir === 'LONG'
-      ? baseEp * (1 - 2 / (baseM * leverage))
-      : baseEp * (1 + 2 / (baseM * leverage));
-    setSl(formatCalcPrice(calcSl, baseEp));
-  };
 
   // Auto-fetch price when modal opens or symbol changes
   useEffect(() => {
@@ -78,10 +58,7 @@ export const TradeOrderModal: React.FC<TradeOrderModalProps> = ({
       setFetchingPrice(true);
       fetchPriceOnce(activeSymbol)
         .then((p) => {
-          if (p) {
-            setEntryPrice(p.toString());
-            updateCalculations(p, parseFloat(margin) || 20, 'LONG');
-          }
+          if (p) setEntryPrice(p.toString());
         })
         .finally(() => setFetchingPrice(false));
     }
@@ -93,18 +70,9 @@ export const TradeOrderModal: React.FC<TradeOrderModalProps> = ({
     setFetchingPrice(true);
     fetchPriceOnce(newSym)
       .then((p) => {
-        if (p) {
-          setEntryPrice(p.toString());
-          updateCalculations(p, m, 'LONG');
-        }
+        if (p) setEntryPrice(p.toString());
       })
       .finally(() => setFetchingPrice(false));
-  };
-
-  const handleMarginChange = (val: string) => {
-    setMargin(val);
-    const newM = parseFloat(val) || 0;
-    updateCalculations(ep, newM, 'LONG');
   };
 
   const handleExecute = async (chosenDirection: 'LONG' | 'SHORT') => {
@@ -134,27 +102,25 @@ export const TradeOrderModal: React.FC<TradeOrderModalProps> = ({
       return;
     }
 
-    // Auto-calculate exact TP (+$10) and SL (-$2) prices for chosen direction
-    const calculatedTp = chosenDirection === 'LONG'
-      ? priceToUse * (1 + 10 / (m * leverage))
-      : priceToUse * (1 - 10 / (m * leverage));
-    const calculatedSl = chosenDirection === 'LONG'
-      ? priceToUse * (1 - 2 / (m * leverage))
-      : priceToUse * (1 + 2 / (m * leverage));
-
     setSubmitting(true);
     try {
-      const res = await API.post('/user/order-requests', {
+      const payload: Record<string, any> = {
         symbol: activeSymbol,
         direction: chosenDirection,
+        leverage,
         margin: m,
         entryPrice: priceToUse,
-        tp: parseFloat(formatCalcPrice(calculatedTp, priceToUse)),
-        sl: parseFloat(formatCalcPrice(calculatedSl, priceToUse)),
-      });
+      };
+
+      if (enableTpSl) {
+        if (tpPrice && parseFloat(tpPrice) > 0) payload.tp = parseFloat(tpPrice);
+        if (slPrice && parseFloat(slPrice) > 0) payload.sl = parseFloat(slPrice);
+      }
+
+      const res = await API.post('/user/order-requests', payload);
 
       if (res.data.success) {
-        toast.success(`10x ${chosenDirection} position opened! Live on Binance Futures.`, { duration: 4000 });
+        toast.success(`${leverage}x ${chosenDirection} position opened! Live on Binance Futures.`, { duration: 4000 });
         onSuccess();
         onClose();
       }
@@ -184,7 +150,7 @@ export const TradeOrderModal: React.FC<TradeOrderModalProps> = ({
               <div className="flex items-center gap-1.5">
                 <span className="text-sm font-bold text-white tracking-wide">{symbol}</span>
                 <span className="text-[10px] font-extrabold px-1.5 py-0.2 rounded bg-[#F0B90B]/15 text-[#F0B90B] border border-[#F0B90B]/30 font-mono">
-                  10x Isolated
+                  {leverage}x Isolated
                 </span>
               </div>
               <div className="text-[11px] text-gray-400 flex items-center gap-1 font-mono">
@@ -242,6 +208,44 @@ export const TradeOrderModal: React.FC<TradeOrderModalProps> = ({
 
         {/* SCROLLABLE MODAL BODY */}
         <div className="flex-1 overflow-y-auto px-4 py-3 space-y-3 text-xs">
+          
+          {/* LEVERAGE SELECTOR (MANUAL 1x - 20x) */}
+          <div>
+            <div className="flex items-center justify-between mb-1.5">
+              <label className="text-[11px] font-semibold text-gray-400 flex items-center gap-1">
+                <SlidersHorizontal className="w-3 h-3 text-[#F0B90B]" />
+                Leverage ({leverage}x)
+              </label>
+              <span className="text-[10px] text-[#F0B90B] font-bold font-mono">Max 20x</span>
+            </div>
+
+            <div className="grid grid-cols-6 gap-1">
+              {LEVERAGE_PRESETS.map((x) => (
+                <button
+                  key={x}
+                  type="button"
+                  onClick={() => setLeverage(x)}
+                  className={`py-1 rounded-lg text-[10px] font-bold font-mono transition border ${
+                    leverage === x
+                      ? 'bg-[#F0B90B] text-black font-extrabold border-[#F0B90B]'
+                      : 'bg-[#20252e] text-gray-300 border-[#2b313a] hover:text-white'
+                  }`}
+                >
+                  {x}x
+                </button>
+              ))}
+            </div>
+
+            <input
+              type="range"
+              min="1"
+              max="20"
+              value={leverage}
+              onChange={(e) => setLeverage(parseInt(e.target.value) || 1)}
+              className="w-full mt-2 accent-[#F0B90B] h-1.5 bg-[#20252e] rounded-lg cursor-pointer"
+            />
+          </div>
+
           {/* ORDER TYPE TOGGLE */}
           <div className="grid grid-cols-2 gap-1 bg-[#121418] p-1 rounded-xl border border-[#2b313a]">
             <button
@@ -307,7 +311,7 @@ export const TradeOrderModal: React.FC<TradeOrderModalProps> = ({
                 step="any"
                 max="20"
                 value={margin}
-                onChange={(e) => handleMarginChange(e.target.value)}
+                onChange={(e) => setMargin(e.target.value)}
                 placeholder="20.00"
                 className="w-full bg-[#121418] border border-[#2b313a] rounded-xl px-3 py-2 text-white font-mono text-xs focus:outline-none focus:border-[#F0B90B]"
               />
@@ -322,7 +326,7 @@ export const TradeOrderModal: React.FC<TradeOrderModalProps> = ({
                 <button
                   key={amt}
                   type="button"
-                  onClick={() => handleMarginChange(amt.toString())}
+                  onClick={() => setMargin(amt.toString())}
                   className={`py-1 rounded-lg text-[10px] font-bold font-mono transition border ${
                     margin === amt.toString()
                       ? 'bg-[#F0B90B]/20 text-[#F0B90B] border-[#F0B90B]/50'
@@ -335,24 +339,57 @@ export const TradeOrderModal: React.FC<TradeOrderModalProps> = ({
             </div>
           </div>
 
-          {/* RISK SUMMARY CARD */}
-          <div className="bg-[#121418] border border-[#2b313a] rounded-xl p-2 text-[11px] font-mono space-y-1">
+          {/* NOTIONAL / POSITION SUMMARY */}
+          <div className="bg-[#121418] border border-[#2b313a] rounded-xl p-2.5 text-[11px] font-mono flex items-center justify-between">
+            <span className="text-gray-400">Total Position Value:</span>
+            <span className="text-white font-bold">${notional.toFixed(2)} USDT ({leverage}x)</span>
+          </div>
+
+          {/* OPTIONAL TP / SL SECTION (DEFAULT OFF) */}
+          <div className="border border-[#2b313a] rounded-xl p-2.5 bg-[#14161c]">
             <div className="flex items-center justify-between">
-              <span className="text-gray-400">Position Size (10x):</span>
-              <span className="text-white font-bold">${notional.toFixed(2)} USDT</span>
+              <label className="text-[11px] font-semibold text-gray-300 flex items-center gap-1.5 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={enableTpSl}
+                  onChange={(e) => setEnableTpSl(e.target.checked)}
+                  className="rounded border-[#2b313a] accent-[#F0B90B]"
+                />
+                <span>Set TP / SL (Optional)</span>
+              </label>
+              <span className="text-[10px] text-gray-500 font-mono">Optional</span>
             </div>
-            <div className="flex items-center justify-between">
-              <span className="text-emerald-400">Take Profit:</span>
-              <span className="text-emerald-400 font-bold">+$10.00 Target</span>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="text-rose-400">Stop Loss:</span>
-              <span className="text-rose-400 font-bold">-$2.00 Strict Rule</span>
-            </div>
+
+            {enableTpSl && (
+              <div className="grid grid-cols-2 gap-2 mt-2.5 pt-2 border-t border-[#2b313a]/50">
+                <div>
+                  <label className="text-[10px] text-emerald-400 block mb-1">Take Profit Price</label>
+                  <input
+                    type="number"
+                    step="any"
+                    value={tpPrice}
+                    onChange={(e) => setTpPrice(e.target.value)}
+                    placeholder="Optional TP"
+                    className="w-full bg-[#121418] border border-[#2b313a] rounded-lg px-2.5 py-1.5 text-xs text-white font-mono focus:outline-none focus:border-emerald-500"
+                  />
+                </div>
+                <div>
+                  <label className="text-[10px] text-rose-400 block mb-1">Stop Loss Price</label>
+                  <input
+                    type="number"
+                    step="any"
+                    value={slPrice}
+                    onChange={(e) => setSlPrice(e.target.value)}
+                    placeholder="Optional SL"
+                    className="w-full bg-[#121418] border border-[#2b313a] rounded-lg px-2.5 py-1.5 text-xs text-white font-mono focus:outline-none focus:border-rose-500"
+                  />
+                </div>
+              </div>
+            )}
           </div>
         </div>
 
-        {/* BOTTOM FIXED ACTION BUTTONS (ALWAYS VISIBLE ON ALL PHONES) */}
+        {/* BOTTOM FIXED ACTION BUTTONS (ALWAYS VISIBLE) */}
         <div className="p-3 sm:p-4 bg-[#14161c] border-t border-[#2b313a] shrink-0">
           <div className="grid grid-cols-2 gap-2">
             <button
@@ -365,7 +402,7 @@ export const TradeOrderModal: React.FC<TradeOrderModalProps> = ({
                 <TrendingUp className="w-4 h-4 stroke-[3]" />
                 <span>Buy / Long</span>
               </div>
-              <span className="text-[10px] font-medium opacity-80">10x Leverage</span>
+              <span className="text-[10px] font-medium opacity-80">{leverage}x Leverage</span>
             </button>
 
             <button
@@ -378,7 +415,7 @@ export const TradeOrderModal: React.FC<TradeOrderModalProps> = ({
                 <TrendingDown className="w-4 h-4 stroke-[3]" />
                 <span>Sell / Short</span>
               </div>
-              <span className="text-[10px] font-medium opacity-80">10x Leverage</span>
+              <span className="text-[10px] font-medium opacity-80">{leverage}x Leverage</span>
             </button>
           </div>
 

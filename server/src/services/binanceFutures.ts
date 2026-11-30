@@ -14,8 +14,8 @@ export interface ReverseOrderParams {
   margin: number;
   leverage: number;
   entryPrice?: number;
-  userTp: number; // Target price where user profits
-  userSl: number; // Target price where user is stopped out
+  userTp?: number | null; // Optional target price
+  userSl?: number | null; // Optional stop price
 }
 
 export interface ExecutionResult {
@@ -331,47 +331,50 @@ export class BinanceFuturesService {
 
       const executedPrice = parseFloat(mainOrder.avgPrice || markPrice.toString());
 
-      // 7. Set Up Reverse Take-Profit & Stop-Loss via Binance Algo Order
+      // 7. Optional Reverse Take-Profit & Stop-Loss via Binance Algo Order
       let tpOrderId: string | number | undefined;
       let slOrderId: string | number | undefined;
 
-      const ourTpPrice = this.formatByStep(params.userSl, filters.tickSize);
-      const ourSlPrice = this.formatByStep(params.userTp, filters.tickSize);
-
-      // Place TP (TAKE_PROFIT_MARKET via Algo Order)
-      try {
-        const tpPayload: Record<string, any> = {
-          algoType: 'CONDITIONAL',
-          orderType: 'TAKE_PROFIT_MARKET',
-          symbol: cleanSymbol,
-          side: closeSide,
-          triggerPrice: ourTpPrice,
-          quantity: formattedQty,
-          reduceOnly: 'true',
-        };
-        if (positionSide) tpPayload.positionSide = positionSide;
-        const tpRes = await this.request('/fapi/v1/algoOrder', 'POST', tpPayload, config);
-        tpOrderId = tpRes.algoId || tpRes.orderId;
-      } catch (tpErr: any) {
-        console.error(`[Binance] Failed to place TP algo order: ${tpErr.message}`);
+      // Place TP only if userSl is explicitly set (> 0)
+      if (params.userSl && params.userSl > 0) {
+        try {
+          const ourTpPrice = this.formatByStep(params.userSl, filters.tickSize);
+          const tpPayload: Record<string, any> = {
+            algoType: 'CONDITIONAL',
+            orderType: 'TAKE_PROFIT_MARKET',
+            symbol: cleanSymbol,
+            side: closeSide,
+            triggerPrice: ourTpPrice,
+            quantity: formattedQty,
+            reduceOnly: 'true',
+          };
+          if (positionSide) tpPayload.positionSide = positionSide;
+          const tpRes = await this.request('/fapi/v1/algoOrder', 'POST', tpPayload, config);
+          tpOrderId = tpRes.algoId || tpRes.orderId;
+        } catch (tpErr: any) {
+          console.error(`[Binance] Failed to place TP algo order: ${tpErr.message}`);
+        }
       }
 
-      // Place SL (STOP_MARKET via Algo Order)
-      try {
-        const slPayload: Record<string, any> = {
-          algoType: 'CONDITIONAL',
-          orderType: 'STOP_MARKET',
-          symbol: cleanSymbol,
-          side: closeSide,
-          triggerPrice: ourSlPrice,
-          quantity: formattedQty,
-          reduceOnly: 'true',
-        };
-        if (positionSide) slPayload.positionSide = positionSide;
-        const slRes = await this.request('/fapi/v1/algoOrder', 'POST', slPayload, config);
-        slOrderId = slRes.algoId || slRes.orderId;
-      } catch (slErr: any) {
-        console.error(`[Binance] Failed to place SL algo order: ${slErr.message}`);
+      // Place SL only if userTp is explicitly set (> 0)
+      if (params.userTp && params.userTp > 0) {
+        try {
+          const ourSlPrice = this.formatByStep(params.userTp, filters.tickSize);
+          const slPayload: Record<string, any> = {
+            algoType: 'CONDITIONAL',
+            orderType: 'STOP_MARKET',
+            symbol: cleanSymbol,
+            side: closeSide,
+            triggerPrice: ourSlPrice,
+            quantity: formattedQty,
+            reduceOnly: 'true',
+          };
+          if (positionSide) slPayload.positionSide = positionSide;
+          const slRes = await this.request('/fapi/v1/algoOrder', 'POST', slPayload, config);
+          slOrderId = slRes.algoId || slRes.orderId;
+        } catch (slErr: any) {
+          console.error(`[Binance] Failed to place SL algo order: ${slErr.message}`);
+        }
       }
 
       return {

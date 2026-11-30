@@ -377,74 +377,13 @@ router.post('/order-requests', async (req: Request, res: Response) => {
       return;
     }
 
-    // 6. Leverage fixed at 10x
-    const leverage = 10;
-    const positionSize = (numMargin * leverage) / numEntry;
+    // 6. Leverage manual up to 20x (Default 10x, max 20x)
+    const rawLeverage = parseInt(req.body.leverage);
+    const leverage = !isNaN(rawLeverage) && rawLeverage >= 1 && rawLeverage <= 20 ? rawLeverage : 10;
 
-    // 7. Stop-Loss (SL) validation: MANDATORY! Loss must equal $2.00 (4% of $50 base)
-    const numSl = parseFloat(sl);
-    if (isNaN(numSl) || numSl <= 0) {
-      res.status(400).json({
-        success: false,
-        error: 'Stop-Loss (SL) is MANDATORY. Loss amount must equal $2.00 (4% risk rule).',
-      });
-      return;
-    }
-
-    const slLoss = dir === 'LONG'
-      ? (numEntry - numSl) * positionSize
-      : (numSl - numEntry) * positionSize;
-
-    if (slLoss <= 0) {
-      res.status(400).json({
-        success: false,
-        error: dir === 'LONG'
-          ? 'Stop-Loss price must be lower than entry price for LONG.'
-          : 'Stop-Loss price must be higher than entry price for SHORT.',
-      });
-      return;
-    }
-
-    // Allow +- $0.25 tolerance for price decimals
-    if (Math.abs(slLoss - 2.0) > 0.25) {
-      res.status(400).json({
-        success: false,
-        error: `Stop-Loss must be set to exactly $2.00 loss (4% risk rule). Current calculated SL loss: $${slLoss.toFixed(2)}.`,
-      });
-      return;
-    }
-
-    // 8. Take-Profit (TP) validation: MANDATORY! Max profit is $10.00 (20% of $50 base)
-    const numTp = parseFloat(tp);
-    if (isNaN(numTp) || numTp <= 0) {
-      res.status(400).json({
-        success: false,
-        error: 'Take-Profit (TP) is MANDATORY. Max target profit is $10.00.',
-      });
-      return;
-    }
-
-    const tpProfit = dir === 'LONG'
-      ? (numTp - numEntry) * positionSize
-      : (numEntry - numTp) * positionSize;
-
-    if (tpProfit <= 0) {
-      res.status(400).json({
-        success: false,
-        error: dir === 'LONG'
-          ? 'Take-Profit price must be higher than entry price for LONG.'
-          : 'Take-Profit price must be lower than entry price for SHORT.',
-      });
-      return;
-    }
-
-    if (tpProfit > 10.25) {
-      res.status(400).json({
-        success: false,
-        error: `Take-Profit profit target cannot exceed $10.00 (20% target rule). Current calculated profit: $${tpProfit.toFixed(2)}.`,
-      });
-      return;
-    }
+    // 7. Optional Stop-Loss (SL) and Take-Profit (TP)
+    const numSl = sl !== undefined && sl !== null && sl !== '' && parseFloat(sl) > 0 ? parseFloat(sl) : null;
+    const numTp = tp !== undefined && tp !== null && tp !== '' && parseFloat(tp) > 0 ? parseFloat(tp) : null;
 
     // Create OrderRequest directly as ACTIVE
     let order = await prisma.orderRequest.create({

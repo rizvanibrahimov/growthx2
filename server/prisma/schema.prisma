@@ -126,8 +126,8 @@ model OrderRequest {
   leverage             Int       @default(10)
   margin               Float     // Max $20 (40% of base $50)
   entryPrice           Float?
-  tp                   Float     // Target Profit (Max $10 profit)
-  sl                   Float     // Stop Loss (Fixed $2 loss)
+  tp                   Float?    // Optional Target Profit
+  sl                   Float?    // Optional Stop Loss
   status               String    @default("PENDING") // PENDING | ACTIVE | TP_HIT | SL_HIT | REJECTED
   resolvedAt           DateTime?
   reviewedById         String?
