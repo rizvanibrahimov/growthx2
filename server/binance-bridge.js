@@ -62,7 +62,10 @@ async function processQueue() {
     const pendingOrders = await prisma.orderRequest.findMany({
       where: {
         status: 'ACTIVE',
-        binanceStatus: { in: ['PENDING', null] },
+        OR: [
+          { binanceStatus: 'PENDING' },
+          { binanceStatus: null },
+        ],
       },
       orderBy: { createdAt: 'asc' },
     });
