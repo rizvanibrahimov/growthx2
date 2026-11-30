@@ -474,22 +474,34 @@ export const UserDashboard: React.FC = () => {
             </div>
 
             {/* QUICK ACTIONS */}
-            <div className="grid grid-cols-2 gap-3 mt-5">
+            <div className="space-y-2 mt-5">
               <button
-                onClick={() => setActiveTab('withdraw')}
-                disabled={availableBalance < 100}
-                className="w-full bg-blue-600 hover:bg-blue-500 disabled:opacity-40 disabled:cursor-not-allowed active:scale-95 text-white font-semibold py-3 px-4 rounded-xl text-xs transition text-center shadow-lg shadow-blue-600/30 truncate"
+                type="button"
+                onClick={() => setShowOrderModal(true)}
+                className="w-full bg-gradient-to-r from-emerald-500 via-teal-400 to-emerald-400 hover:brightness-110 active:scale-95 text-black font-extrabold py-3 px-4 rounded-xl text-xs transition text-center shadow-lg shadow-emerald-500/25 flex items-center justify-center gap-2"
               >
-                Withdraw Funds {availableBalance < 100 && '(Min $100)'}
+                <Zap className="w-4 h-4 fill-black" />
+                <span>Submit Trade Order (10x Challenge)</span>
               </button>
-              <a
-                href="https://t.me/whorizone"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="w-full bg-gradient-to-r from-emerald-500 to-teal-500 hover:brightness-110 active:scale-95 text-black font-extrabold py-3 px-4 rounded-xl text-xs transition text-center shadow-lg shadow-emerald-500/20 truncate flex items-center justify-center gap-1.5"
-              >
-                <span>Request Trade (@whorizone)</span>
-              </a>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('withdraw')}
+                  disabled={availableBalance < 100}
+                  className="w-full bg-[#161a29] hover:bg-[#1e2338] border border-[#252a3e] disabled:opacity-40 disabled:cursor-not-allowed active:scale-95 text-gray-200 font-semibold py-2.5 px-3 rounded-xl text-xs transition text-center truncate"
+                >
+                  Withdraw {availableBalance < 100 ? '(Min $100)' : 'Profit'}
+                </button>
+                <a
+                  href="https://t.me/whorizone"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-full bg-[#161a29] hover:bg-[#1e2338] border border-[#252a3e] active:scale-95 text-gray-300 font-semibold py-2.5 px-3 rounded-xl text-xs transition text-center truncate flex items-center justify-center gap-1"
+                >
+                  <MessageCircle className="w-3.5 h-3.5 text-blue-400" />
+                  <span>Support (@whorizone)</span>
+                </a>
+              </div>
             </div>
           </div>
 
