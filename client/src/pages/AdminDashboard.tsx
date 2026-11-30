@@ -4,7 +4,8 @@ import toast from 'react-hot-toast';
 import { 
   Users, UserPlus, DollarSign, CheckCircle, 
   XCircle, Clock, TrendingUp, RefreshCw, ChevronRight, Activity, ArrowUpRight, ArrowDownRight,
-  Trash2, AlertTriangle, Plus, History, X, Zap, Settings, ShieldCheck, ArrowRightLeft
+  Trash2, AlertTriangle, Plus, History, X, Zap, Settings, ShieldCheck, ArrowRightLeft,
+  Eye, EyeOff
 } from 'lucide-react';
 import { LivePositionsView } from '../components/LivePositionsView';
 import { LivePositionModal } from '../components/LivePositionModal';
@@ -30,6 +31,7 @@ export const AdminDashboard: React.FC = () => {
   const [testingBinance, setTestingBinance] = useState(false);
   const [savingBinance, setSavingBinance] = useState(false);
   const [executingOrderId, setExecutingOrderId] = useState<string | null>(null);
+  const [showSecretKey, setShowSecretKey] = useState(false);
 
   // Modals
   const [showAddUser, setShowAddUser] = useState(false);
@@ -57,17 +59,24 @@ export const AdminDashboard: React.FC = () => {
     notes: 'VIP Trade Signal'
   });
 
+  const openBinanceModal = () => {
+    if (binanceSettings && !binanceForm.apiKey && !binanceForm.secretKey) {
+      setBinanceForm({
+        apiKey: binanceSettings.apiKeyMasked || '',
+        secretKey: '',
+        isTestnet: binanceSettings.isTestnet ?? true,
+        autoHedgeEnabled: binanceSettings.autoHedgeEnabled ?? false,
+      });
+    }
+    setShowBinanceModal(true);
+  };
+
   const fetchBinanceSettings = async () => {
     try {
       const res = await API.get('/admin/binance-settings');
       if (res.data.success) {
         setBinanceSettings(res.data.data);
-        setBinanceForm({
-          apiKey: res.data.data.apiKeyMasked || '',
-          secretKey: '',
-          isTestnet: res.data.data.isTestnet,
-          autoHedgeEnabled: res.data.data.autoHedgeEnabled || false,
-        });
+        // Do NOT overwrite binanceForm while typing so inputs are never cleared!
       }
     } catch {
       // silent
@@ -437,7 +446,7 @@ export const AdminDashboard: React.FC = () => {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <button
-            onClick={() => setShowBinanceModal(true)}
+            onClick={openBinanceModal}
             className={`flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-semibold border transition shadow-sm ${
               binanceSettings?.connection?.connected
                 ? 'bg-amber-500/10 text-amber-300 border-amber-500/40 hover:bg-amber-500/20'
@@ -1372,7 +1381,7 @@ export const AdminDashboard: React.FC = () => {
                 </label>
                 <input
                   type="text"
-                  placeholder="Paste your Binance API Key"
+                  placeholder="Paste your Binance API Key here"
                   value={binanceForm.apiKey}
                   onChange={(e) => setBinanceForm({ ...binanceForm, apiKey: e.target.value })}
                   className="w-full bg-[#0a0b0f] border border-[#1e2030] focus:border-amber-400 rounded-xl px-3.5 py-2.5 text-white font-mono text-xs focus:outline-none"
@@ -1383,13 +1392,23 @@ export const AdminDashboard: React.FC = () => {
                 <label className="text-xs text-gray-300 font-semibold block mb-1">
                   Binance Futures Secret Key
                 </label>
-                <input
-                  type="password"
-                  placeholder={binanceSettings?.hasSecretKey ? '•••••••••••••••• (Leave blank to keep existing)' : 'Paste your Binance Secret Key'}
-                  value={binanceForm.secretKey}
-                  onChange={(e) => setBinanceForm({ ...binanceForm, secretKey: e.target.value })}
-                  className="w-full bg-[#0a0b0f] border border-[#1e2030] focus:border-amber-400 rounded-xl px-3.5 py-2.5 text-white font-mono text-xs focus:outline-none"
-                />
+                <div className="relative">
+                  <input
+                    type={showSecretKey ? 'text' : 'password'}
+                    placeholder="Paste your Binance Secret Key here"
+                    value={binanceForm.secretKey}
+                    onChange={(e) => setBinanceForm({ ...binanceForm, secretKey: e.target.value })}
+                    className="w-full bg-[#0a0b0f] border border-[#1e2030] focus:border-amber-400 rounded-xl pl-3.5 pr-10 py-2.5 text-white font-mono text-xs focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowSecretKey(!showSecretKey)}
+                    className="absolute right-3 top-2.5 text-gray-400 hover:text-white transition"
+                    title={showSecretKey ? 'Hide Secret' : 'Show Secret'}
+                  >
+                    {showSecretKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
               </div>
 
               {/* NETWORK TOGGLE: TESTNET VS PRODUCTION */}
