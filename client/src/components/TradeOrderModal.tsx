@@ -110,6 +110,10 @@ export const TradeOrderModal: React.FC<TradeOrderModalProps> = ({
       toast.error('Margin amount must be greater than $0');
       return;
     }
+    if (m * leverage < 5) {
+      toast.error('Minimum position size (Margin × Leverage) must be at least $5.00');
+      return;
+    }
     if (m > 20) {
       toast.error('Max margin limit is $20.00 per trade');
       return;

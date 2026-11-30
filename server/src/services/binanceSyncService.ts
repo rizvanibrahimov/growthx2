@@ -24,21 +24,25 @@ export class BinanceSyncService {
 
       if (activeOrders.length === 0) return;
 
-      // Fetch all position risks from Binance
-      const positions: any[] = await (BinanceFuturesService as any).request(
-        '/fapi/v2/positionRisk',
-        'GET',
-        {},
-        cfg
-      );
-
       for (const order of activeOrders) {
         const cleanSymbol = order.symbol.replace(/[^A-Z0-9]/gi, '').toUpperCase();
         const expectedSide = order.binanceReverseSide || (order.direction === 'LONG' ? 'SHORT' : 'LONG');
 
+        // Fetch position risk for this active symbol directly (fast & lightweight)
+        let positions: any[] = [];
+        try {
+          positions = await (BinanceFuturesService as any).request(
+            '/fapi/v2/positionRisk',
+            'GET',
+            { symbol: cleanSymbol },
+            cfg
+          );
+        } catch {
+          continue;
+        }
+
         // Find matching position on Binance
         const pos = positions.find((p: any) => {
-          if (p.symbol !== cleanSymbol) return false;
           if (p.positionSide && p.positionSide !== 'BOTH') {
             return p.positionSide === expectedSide;
           }

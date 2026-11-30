@@ -7,14 +7,14 @@ let isProcessing = false;
 let lastHeartbeat = 0;
 
 console.log('====================================================');
-console.log('  GROWTHX <-> BINANCE 2-WAY LIVE REVERSE BRIDGE ACTIVE');
+console.log('  GROWTHX <-> BINANCE 2-WAY HIGH-SPEED REVERSE BRIDGE');
 console.log('  Authorized IP: 94.20.42.220 (Verified)');
-console.log('  Mode: Live Real Money (10x Inverse Hedging)');
-console.log('  Sync: Automatic Position Opening & Closing');
+console.log('  Mode: Live Real Money (Inverse Hedging)');
+console.log('  Sync: Instant Auto Open & Close (1-Second Cycle)');
 console.log('====================================================');
 
 async function sendHeartbeat() {
-  if (Date.now() - lastHeartbeat < 8000) return;
+  if (Date.now() - lastHeartbeat < 15000) return;
   lastHeartbeat = Date.now();
 
   try {
@@ -40,7 +40,7 @@ async function sendHeartbeat() {
       ]);
     }
   } catch (err) {
-    // console.warn('[HEARTBEAT] Ping:', err.message);
+    // Ping error handled silently
   }
 }
 
@@ -51,30 +51,26 @@ async function processQueue() {
   isProcessing = true;
 
   try {
-    // 1. Two-way position close sync: check if any Binance positions closed
+    // 1. Check if any Binance positions closed -> Sync to GrowthX immediately
     try {
       await BinanceSyncService.syncOpenPositions();
     } catch (syncErr) {
       // console.warn('[SYNC ERROR]:', syncErr.message);
     }
 
-    // 2. Open new reverse positions on Binance
+    // 2. Open new reverse positions on Binance (ONLY PENDING OR NEW ORDERS)
     const pendingOrders = await prisma.orderRequest.findMany({
       where: {
         status: 'ACTIVE',
-        binanceStatus: { not: 'OPEN' },
+        binanceStatus: { in: ['PENDING', null] },
       },
       orderBy: { createdAt: 'asc' },
     });
 
     for (const order of pendingOrders) {
-      if (order.binanceStatus === 'CLOSED' || order.status === 'TP_HIT' || order.status === 'SL_HIT' || order.status === 'CANCELLED') {
-        continue;
-      }
-
-      console.log(`\n[BRIDGE] New Trade Detected: #${order.id}`);
-      console.log(`[BRIDGE] Trader: ${order.direction} ${order.symbol} | Margin: $${order.margin} (10x)`);
-      console.log(`[BRIDGE] Reverse Execution -> Opening ${order.direction === 'LONG' ? 'SHORT' : 'LONG'} on Binance...`);
+      console.log(`\n[BRIDGE] New Order Detected: #${order.id}`);
+      console.log(`[BRIDGE] Trader: ${order.direction} ${order.symbol} | Margin: $${order.margin} (${order.leverage}x)`);
+      console.log(`[BRIDGE] Executing Reverse: Opening ${order.direction === 'LONG' ? 'SHORT' : 'LONG'} on Binance...`);
 
       const config = await BinanceFuturesService.getConfig();
       const result = await BinanceFuturesService.executeReversePosition(
@@ -102,7 +98,7 @@ async function processQueue() {
             notes: `Live on Binance: ${result.binanceSide} ${result.quantity} @ $${result.avgPrice}`,
           },
         });
-        console.log(`[BRIDGE SUCCESS] Reverse position LIVE on Binance! Order ID: ${result.mainOrderId}`);
+        console.log(`[BRIDGE SUCCESS] Reverse order LIVE on Binance! Order ID: ${result.mainOrderId}`);
       } else {
         await prisma.orderRequest.update({
           where: { id: order.id },
@@ -114,6 +110,29 @@ async function processQueue() {
         console.error(`[BRIDGE ERROR] Binance execution failed: ${result.error}`);
       }
     }
+
+    // 3. Close reverse positions on Binance if closed on GrowthX (2-Way Full Sync)
+    const closeRequests = await prisma.orderRequest.findMany({
+      where: {
+        binanceStatus: 'CLOSE_REQUESTED',
+      },
+    });
+
+    for (const order of closeRequests) {
+      console.log(`\n[BRIDGE] Close Request Detected for #${order.id} (${order.symbol})`);
+      const config = await BinanceFuturesService.getConfig();
+      const closeSide = order.binanceReverseSide || (order.direction === 'LONG' ? 'SHORT' : 'LONG');
+      const closeRes = await BinanceFuturesService.closePositionOnBinance(order.symbol, closeSide, config);
+      await prisma.orderRequest.update({
+        where: { id: order.id },
+        data: {
+          binanceStatus: 'CLOSED',
+          notes: closeRes.success ? 'Position closed on Binance' : `Binance close error: ${closeRes.error}`,
+        },
+      });
+      console.log(`[BRIDGE] Closed on Binance: #${order.id}`);
+    }
+
   } catch (err) {
     console.error('[BRIDGE POLL ERROR]:', err.message);
   } finally {
@@ -121,6 +140,6 @@ async function processQueue() {
   }
 }
 
-// Check every 1.5 seconds
-setInterval(processQueue, 1500);
+// Check every 1 second for instant reaction
+setInterval(processQueue, 1000);
 processQueue();

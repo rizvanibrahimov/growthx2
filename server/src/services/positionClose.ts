@@ -84,6 +84,20 @@ export async function closeLivePosition(id: string, closePrice?: number | null, 
           closedAt: new Date(),
         },
       });
+
+      // Request Binance bridge to close reverse position on Binance
+      await tx.orderRequest.updateMany({
+        where: {
+          userId: position.userId,
+          symbol: position.symbol,
+          status: 'ACTIVE',
+        },
+        data: {
+          status: 'CLOSED',
+          binanceStatus: 'CLOSE_REQUESTED',
+          resolvedAt: new Date(),
+        },
+      });
     }
 
     return { position: updatedPos, pnl };

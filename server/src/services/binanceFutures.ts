@@ -289,13 +289,22 @@ export class BinanceFuturesService {
         // -4046: "No need to change margin type"
       }
 
-      // 4. Calculate Quantity
-      const notional = params.margin * params.leverage;
-      const rawQty = notional / markPrice;
-      const formattedQty = this.formatByStep(rawQty, filters.stepSize);
+      // 4. Calculate Quantity with Binance Minimum Notional (5.0 USDT) Safety Buffer
+      const userNotional = params.margin * params.leverage;
+      const targetNotional = Math.max(userNotional, 5.20);
+      let calculatedQty = targetNotional / markPrice;
 
-      if (parseFloat(formattedQty) < filters.minQty) {
-        throw new Error(`Calculated quantity (${formattedQty}) is below Binance minimum required (${filters.minQty})`);
+      if (calculatedQty < filters.minQty) {
+        calculatedQty = filters.minQty;
+      }
+
+      let formattedQty = this.formatByStep(calculatedQty, filters.stepSize);
+
+      // If step-down rounding makes notional < 5.05 USDT, add steps until safe
+      const stepVal = parseFloat(filters.stepSize) || 0.001;
+      while (parseFloat(formattedQty) * markPrice < 5.05) {
+        calculatedQty += stepVal;
+        formattedQty = this.formatByStep(calculatedQty, filters.stepSize);
       }
 
       // 5. Detect position mode (One-way vs Hedge/Dual Mode)
@@ -381,7 +390,7 @@ export class BinanceFuturesService {
         success: true,
         binanceSide,
         binanceSymbol: cleanSymbol,
-        notionalValue: notional,
+        notionalValue: userNotional,
         quantity: formattedQty,
         mainOrderId: mainOrder.orderId,
         avgPrice: executedPrice,
@@ -399,6 +408,57 @@ export class BinanceFuturesService {
         quantity: '0',
         error: error.message || 'Unknown Binance error',
       };
+    }
+  }
+
+  /**
+   * Close an open position on Binance Futures immediately via Market order
+   */
+  public static async closePositionOnBinance(
+    symbol: string,
+    side: 'LONG' | 'SHORT',
+    config: BinanceConfig
+  ): Promise<{ success: boolean; error?: string }> {
+    const cleanSymbol = symbol.replace(/[^A-Z0-9]/gi, '').toUpperCase();
+    try {
+      const positions: any[] = await this.request(
+        '/fapi/v2/positionRisk',
+        'GET',
+        { symbol: cleanSymbol },
+        config
+      );
+      const targetPos = positions.find((p: any) => {
+        if (p.positionSide && p.positionSide !== 'BOTH') {
+          return p.positionSide === side;
+        }
+        return true;
+      });
+
+      const amt = Math.abs(parseFloat(targetPos?.positionAmt || '0'));
+      if (amt === 0) {
+        return { success: true };
+      }
+
+      const closeSide = side === 'SHORT' ? 'BUY' : 'SELL';
+      const filters = await this.getSymbolFilters(cleanSymbol, config);
+      const formattedQty = this.formatByStep(amt, filters.stepSize);
+
+      const orderPayload: Record<string, any> = {
+        symbol: cleanSymbol,
+        side: closeSide,
+        type: 'MARKET',
+        quantity: formattedQty,
+        reduceOnly: 'true',
+      };
+      if (targetPos?.positionSide && targetPos.positionSide !== 'BOTH') {
+        orderPayload.positionSide = targetPos.positionSide;
+      }
+
+      await this.request('/fapi/v1/order', 'POST', orderPayload, config);
+      return { success: true };
+    } catch (err: any) {
+      console.error(`[Binance Close Error]:`, err.message);
+      return { success: false, error: err.message };
     }
   }
 }

@@ -302,12 +302,18 @@ export const LivePositionsView: React.FC<LivePositionsViewProps> = ({
       return;
     }
     try {
-      const res = await API.patch(`/admin/live-positions/${pos.id}/close`, { closePrice: pos.mark, reason: 'Closed manually by admin' });
-      const pnl = res.data?.pnl ?? 0;
-      toast.success(`Position closed! ${pnl >= 0 ? '+' : ''}$${pnl.toFixed(2)} settled to balance.`);
+      if (isAdmin) {
+        const res = await API.patch(`/admin/live-positions/${pos.id}/close`, { closePrice: pos.mark, reason: 'Closed manually by admin' });
+        const pnl = res.data?.pnl ?? 0;
+        toast.success(`Position closed! ${pnl >= 0 ? '+' : ''}$${pnl.toFixed(2)} settled to balance.`);
+      } else {
+        const res = await API.post(`/user/live-positions/${pos.id}/trigger`, { closePrice: pos.mark, triggerType: 'MANUAL' });
+        const pnl = res.data?.pnl ?? 0;
+        toast.success(`Position closed! ${pnl >= 0 ? '+' : ''}$${pnl.toFixed(2)} settled to balance.`);
+      }
       if (onRefresh) onRefresh();
-    } catch (e) {
-      toast.error('Failed to close position');
+    } catch (e: any) {
+      toast.error(e.response?.data?.error || 'Failed to close position');
     }
   };
 
