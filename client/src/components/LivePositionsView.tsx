@@ -278,7 +278,7 @@ export const LivePositionsView: React.FC<LivePositionsViewProps> = ({
           if (isAdmin) {
             await API.patch(`/admin/live-positions/${pos.id}/close`, {
               closePrice: targetPrice,
-              reason: triggerType === 'TP' ? 'Kâr Al (TP) Tetiklendi' : 'Zarar Durdur (SL) Tetiklendi',
+              reason: triggerType === 'TP' ? 'Take Profit (TP) Triggered' : 'Stop Loss (SL) Triggered',
             });
           } else {
             await API.post(`/user/live-positions/${pos.id}/trigger`, {
@@ -287,7 +287,7 @@ export const LivePositionsView: React.FC<LivePositionsViewProps> = ({
             });
           }
           toast.success(
-            `${pos.symbol} ${triggerType === 'TP' ? 'Kâr Al (TP) tetiklendi! Bakiyeye eklendi.' : 'Zarar Durdur (SL) tetiklendi! Bakiyeden düşüldü.'}`
+            `${pos.symbol} ${triggerType === 'TP' ? 'Take Profit (TP) hit! Settled to balance.' : 'Stop Loss (SL) triggered! Settled to balance.'}`
           );
           if (onRefresh) onRefresh();
         } catch (e) {
@@ -362,7 +362,7 @@ export const LivePositionsView: React.FC<LivePositionsViewProps> = ({
               </span>
             </div>
             <span className="text-[10px] text-gray-400 block truncate">
-              Gerçek zamanlı kâr/zarar takipli canlı piyasa işlemleri
+              Live market execution with real-time unrealized PnL
             </span>
           </div>
         </div>
@@ -383,7 +383,7 @@ export const LivePositionsView: React.FC<LivePositionsViewProps> = ({
         {/* Total PnL Card */}
         <div className="bg-[#12141c] border border-[#1e2230] p-3 rounded-2xl overflow-hidden flex flex-col justify-between">
           <span className="text-[10px] uppercase font-bold text-gray-400 block truncate">
-            Gerçekleşmemiş K/Z
+            Unrealized PnL
           </span>
           <div className="mt-1">
             <div
@@ -472,8 +472,8 @@ export const LivePositionsView: React.FC<LivePositionsViewProps> = ({
                 <tr>
                   <th className="px-3.5 py-2.5">Symbol</th>
                   <th className="px-3.5 py-2.5">Size</th>
-                  <th className="px-3.5 py-2.5">Giriş Fiyatı</th>
-                  <th className="px-3.5 py-2.5">Piyasa Fiyatı</th>
+                  <th className="px-3.5 py-2.5">Entry Price</th>
+                  <th className="px-3.5 py-2.5">Mark Price</th>
                   <th className="px-3.5 py-2.5">Est. Liq</th>
                   <th className="px-3.5 py-2.5">Margin</th>
                   <th className="px-3.5 py-2.5">PnL / ROE</th>
@@ -513,12 +513,12 @@ export const LivePositionsView: React.FC<LivePositionsViewProps> = ({
                         </span>
                       </td>
 
-                      {/* Giriş Fiyatı */}
+                      {/* Entry Price */}
                       <td className="px-3.5 py-3 font-mono text-gray-300">
                         ${formatPrice(pos.entryPrice)}
                       </td>
 
-                      {/* Live Piyasa Fiyatı */}
+                      {/* Live Mark Price */}
                       <td className="px-3.5 py-3 font-mono">
                         {pos.hasLivePrice ? (
                           <span
@@ -637,7 +637,7 @@ export const LivePositionsView: React.FC<LivePositionsViewProps> = ({
                           <button
                             onClick={() => handleClosePosition(pos)}
                             className="px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-amber-400 border border-amber-500/30 text-xs font-bold transition flex items-center gap-1 shadow-sm hover:scale-105 active:scale-95"
-                            title="Pozisyonu anında piyasa fiyatından kapat"
+                            title="Close position immediately at market price"
                           >
                             <X className="w-3.5 h-3.5" /> Close
                           </button>
@@ -715,7 +715,7 @@ export const LivePositionsView: React.FC<LivePositionsViewProps> = ({
                   <div className="grid grid-cols-2 gap-2 bg-[#171a26] border border-[#23283a] rounded-xl p-2.5 overflow-hidden">
                     <div className="min-w-0">
                       <span className="text-[9px] text-gray-400 uppercase font-bold block truncate">
-                        Gerçekleşmemiş K/Z
+                        Unrealized PnL
                       </span>
                       <div
                         className={`text-base font-black font-mono truncate mt-0.5 ${
@@ -742,7 +742,7 @@ export const LivePositionsView: React.FC<LivePositionsViewProps> = ({
                   {/* Metrics Grid */}
                   <div className="grid grid-cols-2 gap-1.5 text-[11px] font-mono">
                     <div className="bg-[#171922] p-2 rounded-xl overflow-hidden">
-                      <span className="text-[9px] text-gray-400 block font-sans truncate">Giriş Fiyatı</span>
+                      <span className="text-[9px] text-gray-400 block font-sans truncate">Entry Price</span>
                       <span className="text-white font-bold truncate block">${formatPrice(pos.entryPrice)}</span>
                     </div>
 
@@ -818,7 +818,7 @@ export const LivePositionsView: React.FC<LivePositionsViewProps> = ({
                     onClick={() => handleClosePosition(pos)}
                     className="w-full mt-2 py-2.5 rounded-xl bg-gradient-to-r from-amber-500/20 to-orange-500/20 hover:from-amber-500/30 hover:to-orange-500/30 text-amber-300 border border-amber-500/40 font-extrabold text-xs flex items-center justify-center gap-1.5 transition active:scale-[0.98] shadow-sm"
                   >
-                    <X className="w-4 h-4" /> Pozisyonu Kapat (Piyasa)
+                    <X className="w-4 h-4" /> Close Position (Market)
                   </button>
                 </div>
               );
@@ -859,11 +859,11 @@ export const LivePositionsView: React.FC<LivePositionsViewProps> = ({
             {/* Position Info Strip */}
             <div className="grid grid-cols-2 gap-2 bg-[#0a0b0f] p-2.5 rounded-xl border border-[#1e2030] text-xs font-mono">
               <div>
-                <span className="text-[10px] text-gray-500 block">Giriş Fiyatı</span>
+                <span className="text-[10px] text-gray-500 block">Entry Price</span>
                 <span className="text-white font-bold">${formatPrice(editingPosition.entryPrice)}</span>
               </div>
               <div className="text-right">
-                <span className="text-[10px] text-gray-500 block">Piyasa Fiyatı</span>
+                <span className="text-[10px] text-gray-500 block">Mark Price</span>
                 <span className="text-emerald-400 font-bold">${formatPrice(editingPosition.mark)}</span>
               </div>
             </div>

@@ -175,7 +175,7 @@ export const BalanceChart: React.FC<BalanceChartProps> = ({ balanceHistory, curr
                 boxShadow: '0 8px 32px rgba(0,0,0,0.5)',
               }}
               labelStyle={{ color: '#9ca3af', fontSize: '10px' }}
-              formatter={(value: number) => [`$${value.toFixed(2)}`, 'Bakiye']}
+              formatter={(value: number) => [`${value.toFixed(2)}`, 'Balance']}
             />
             <Area
               type="monotone"
@@ -195,12 +195,12 @@ export const BalanceChart: React.FC<BalanceChartProps> = ({ balanceHistory, curr
 
 function formatLabel(d: Date, range: TimeRange): string {
   if (range === '24H') {
-    return d.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit', hour12: false });
+    return d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: false });
   }
   if (range === '1W') {
-    return d.toLocaleDateString('tr-TR', { weekday: 'short', day: 'numeric' });
+    return d.toLocaleDateString('en-US', { weekday: 'short', day: 'numeric' });
   }
-  return d.toLocaleDateString('tr-TR', { month: 'short', day: 'numeric' });
+  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 }
 
 function dedupeLabels(points: Array<{ time: number; balance: number; label: string }>) {
@@ -211,7 +211,7 @@ function dedupeLabels(points: Array<{ time: number; balance: number; label: stri
     seen[p.label] = (seen[p.label] || 0) + 1;
     if (seen[p.label] > 1) {
       const d = new Date(p.time);
-      return { ...p, label: `${p.label} ${d.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit', hour12: false })}` };
+      return { ...p, label: `${p.label} ${d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: false })}` };
     }
     return p;
   });

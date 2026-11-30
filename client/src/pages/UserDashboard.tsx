@@ -179,41 +179,41 @@ export const UserDashboard: React.FC = () => {
     const amount = parseFloat(withdrawAmount);
 
     if (isNaN(amount) || amount <= 0) {
-      toast.error('Lütfen geçerli bir çekim tutarı girin');
+      toast.error('Please enter a valid withdrawal amount');
       return;
     }
 
     // Rule 1: Account total balance must be at least $100 to unlock withdrawals
     if (availableBalance < 100) {
-      toast.error(`Kâr çekebilmek için hesap bakiyesi en az $100.00 olmalıdır (mevcut: $${availableBalance.toFixed(2)})`);
+      toast.error(`Account balance must reach at least $100.00 to unlock withdrawals (mevcut: $${availableBalance.toFixed(2)})`);
       return;
     }
 
     // Rule 2: Profit-only withdrawal check
     if (withdrawableProfit <= 0) {
-      toast.error(`Yalnızca tahsis edilen sermayenizin ($${assignedBalance.toFixed(2)}) üzerindeki işlem kârları çekilebilir. Henüz çekilebilir kâr bulunmuyor.`);
+      toast.error(`Only trading profits above your allocated capital ($${assignedBalance.toFixed(2)}) can be withdrawn. No profit available yet.`);
       return;
     }
 
     if (amount > withdrawableProfit) {
-      toast.error(`Tutar çekilebilir kârınızı ($${withdrawableProfit.toFixed(2)}) aşıyor. Ana sermaye çekilemez.`);
+      toast.error(`Amount exceeds your withdrawable profit ($${withdrawableProfit.toFixed(2)}) . Allocated capital cannot be withdrawn.`);
       return;
     }
 
     // Rule 3: Network fee check
     if (amount <= selectedNetwork.fee) {
-      toast.error(`Çekim tutarı ağ ücretinden ($${selectedNetwork.fee.toFixed(2)} USDT) büyük olmalıdır.`);
+      toast.error(`Withdrawal amount must be greater than network fee ($${selectedNetwork.fee.toFixed(2)} USDT) .`);
       return;
     }
 
     if (amount > availableBalance) {
-      toast.error('Yetersiz kullanılabilir bakiye');
+      toast.error('Insufficient available balance');
       return;
     }
 
     const trimmedAddress = withdrawAddress.trim();
     if (!trimmedAddress) {
-      toast.error(`Lütfen ${selectedNetwork.inputLabel} bilginizi girin`);
+      toast.error(`Please enter your ${selectedNetwork.inputLabel} `);
       return;
     }
 
@@ -222,11 +222,11 @@ export const UserDashboard: React.FC = () => {
       const trcRegex = /^T[1-9A-HJ-NP-za-km-z]{33}$/;
       if (!trcRegex.test(trimmedAddress)) {
         if (!trimmedAddress.startsWith('T')) {
-          toast.error('Geçersiz TRC20 adresi. Büyük "T" harfi ile başlamalıdır.');
+          toast.error('Invalid TRC20 address. It must start with capital "T".');
         } else if (trimmedAddress.length !== 34) {
           toast.error(`Geçersiz TRC20 adresi uzunluğu. 34 karakter olmalı (girilen: ${trimmedAddress.length}).`);
         } else {
-          toast.error('Geçersiz TRC20 adresi biçimi.');
+          toast.error('Invalid TRC20 address format.');
         }
         return;
       }
@@ -234,11 +234,11 @@ export const UserDashboard: React.FC = () => {
       const bepRegex = /^0x[a-fA-F0-9]{40}$/;
       if (!bepRegex.test(trimmedAddress)) {
         if (!trimmedAddress.startsWith('0x')) {
-          toast.error('Geçersiz BEP20 adresi. "0x" ile başlamalıdır.');
+          toast.error('Invalid BEP20 address. It must start with "0x".');
         } else if (trimmedAddress.length !== 42) {
           toast.error(`Geçersiz BEP20 adresi uzunluğu. 42 karakter olmalı (girilen: ${trimmedAddress.length}).`);
         } else {
-          toast.error('Geçersiz BEP20 adresi biçimi. Sadece onaltılık karakterler (0-9, a-f) geçerlidir.');
+          toast.error('Invalid BEP20 address format. Sadece onaltılık karakterler (0-9, a-f) geçerlidir.');
         }
         return;
       }
@@ -246,7 +246,7 @@ export const UserDashboard: React.FC = () => {
       const uidRegex = /^\d{8,10}$/;
       if (!uidRegex.test(trimmedAddress)) {
         if (/[^0-9]/.test(trimmedAddress)) {
-          toast.error('Geçersiz UID. Sadece rakamlardan oluşmalıdır.');
+          toast.error('Invalid UID. It must contain only numbers.');
         } else {
           toast.error(`Geçersiz UID uzunluğu. 8-10 basamaklı olmalı (girilen: ${trimmedAddress.length}).`);
         }
@@ -394,23 +394,23 @@ export const UserDashboard: React.FC = () => {
                   </div>
                   <div>
                     <div className="text-sm font-bold text-white flex items-center gap-2">
-                      <span>Challenge Durumu: Hesap Elendi ($0.00)</span>
+                      <span>Challenge Status: Account Eliminated ($0.00)</span>
                       <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/30">
-                        Bekleme Süresi Aktif
+                        Cooldown Active
                       </span>
                     </div>
                     <div className="text-xs text-gray-300 mt-0.5">
-                      Bakiyeniz $0.00 oldu. Ücretsiz $50.00 bakiyenizi tekrar yüklemek için 24 saatlik sürenin dolmasını bekleyin.
+                      Your balance reached $0.00. Wait for the 24-hour cooldown timer to reload your free $50.00 capital.
                     </div>
                   </div>
                 </div>
 
                 <div className="text-right sm:shrink-0 flex items-center gap-2 justify-between sm:justify-end">
                   <div className="text-xs text-gray-400">
-                    <div>Kalan Süre:</div>
+                    <div>Cooldown:</div>
                     <div className="text-lg font-black font-mono text-amber-400">
                       {cooldownTimeLeft.canReload
-                        ? 'Yüklemeye Hazır'
+                        ? 'Ready to Reload'
                         : `${String(cooldownTimeLeft.hours).padStart(2, '0')}:${String(cooldownTimeLeft.minutes).padStart(2, '0')}:${String(cooldownTimeLeft.seconds).padStart(2, '0')}`}
                     </div>
                   </div>
@@ -419,7 +419,7 @@ export const UserDashboard: React.FC = () => {
                     disabled={!cooldownTimeLeft.canReload || reloading}
                     className="px-4 py-2.5 rounded-xl font-bold text-xs transition bg-gradient-to-r from-emerald-500 to-teal-500 text-black shadow-lg shadow-emerald-500/20 hover:brightness-110 active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
                   >
-                    {reloading ? 'Yükleniyor...' : 'Hesabı Yenile ($50 Ücretsiz)'}
+                    {reloading ? 'Reloading...' : 'Reload Account ($50 Free)'}
                   </button>
                 </div>
               </div>
@@ -526,24 +526,24 @@ export const UserDashboard: React.FC = () => {
                     : 'bg-amber-500/20 text-amber-400 border border-amber-500/30'
                 }`}>
                   <span className="w-1.5 h-1.5 rounded-full bg-current animate-pulse" />
-                  {ord.status === 'ACTIVE' ? 'Piyasada Aktif' : 'Risk Onayı Bekliyor'}
+                  {ord.status === 'ACTIVE' ? 'Active in Market' : 'Pending Risk Approval'}
                 </span>
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center text-xs font-mono bg-[#0c0e15] p-2.5 rounded-xl border border-[#1e2336]">
                 <div>
-                  <span className="text-[10px] text-gray-500 block">Marjin</span>
+                  <span className="text-[10px] text-gray-500 block">Margin</span>
                   <span className="font-bold text-white">${ord.margin.toFixed(2)}</span>
                 </div>
                 <div>
-                  <span className="text-[10px] text-gray-500 block">Giriş</span>
+                  <span className="text-[10px] text-gray-500 block">Entry</span>
                   <span className="font-bold text-gray-300">${ord.entryPrice}</span>
                 </div>
                 <div>
-                  <span className="text-[10px] text-emerald-400 block">Kâr Al (TP)</span>
+                  <span className="text-[10px] text-emerald-400 block">Take Profit (TP)</span>
                   <span className="font-bold text-emerald-400">${ord.tp} (+10$)</span>
                 </div>
                 <div>
-                  <span className="text-[10px] text-rose-400 block">Zarar Durdur (SL)</span>
+                  <span className="text-[10px] text-rose-400 block">Stop Loss (SL)</span>
                   <span className="font-bold text-rose-400">${ord.sl} (-$2)</span>
                 </div>
               </div>
@@ -649,16 +649,16 @@ export const UserDashboard: React.FC = () => {
       {activeTab === 'trades' && (
         <div className="space-y-4">
           <div>
-            <h2 className="text-base font-bold text-white">İşlem Geçmişi</h2>
-            <p className="text-xs text-gray-400 mt-0.5">Portföyünüzde gerçekleşen tüm kapalı işlemler</p>
+            <h2 className="text-base font-bold text-white">Trade History</h2>
+            <p className="text-xs text-gray-400 mt-0.5">All closed positions recorded in your portfolio</p>
           </div>
 
           {trades.length === 0 ? (
             <div className="bg-[#12131a] border border-[#1e2030] rounded-2xl p-10 text-center text-gray-500">
               <Clock className="w-10 h-10 mx-auto mb-2 text-gray-600" />
-              <p className="text-sm font-medium text-gray-300">Henüz İşlem Kaydı Yok</p>
+              <p className="text-sm font-medium text-gray-300">No Trading Records</p>
               <p className="text-xs text-gray-500 mt-1">
-                Açtığınız pozisyonlar kapandığında kâr/zarar kayıtları anlık olarak burada listelenecektir.
+                Your trades will appear here as soon as they are logged and settled.
               </p>
             </div>
           ) : (
@@ -676,8 +676,8 @@ export const UserDashboard: React.FC = () => {
             
             {/* 1. HEADER: WITHDRAW CRYPTO */}
             <div>
-              <h2 className="text-lg font-bold text-white tracking-tight">Kripto Para Çek</h2>
-              <span className="text-xs text-gray-400 block mt-0.5">Kripto para birimi seçin</span>
+              <h2 className="text-lg font-bold text-white tracking-tight">Withdraw Crypto</h2>
+              <span className="text-xs text-gray-400 block mt-0.5">Select cryptocurrency</span>
             </div>
 
             {/* 2. CRYPTO DISPLAY CARD (Real Uploaded Tether USDT Icon & Details) */}
@@ -694,14 +694,14 @@ export const UserDashboard: React.FC = () => {
                 </div>
               </div>
               <span className="text-[10px] font-bold text-emerald-400 bg-emerald-400/10 border border-emerald-400/20 px-2.5 py-0.5 rounded-full">
-                Kullanılabilir
+                Available
               </span>
             </div>
 
             {/* 3. SELECT NETWORK SECTION (BEP20, TRC20, Binance ID) */}
             <div className="space-y-2">
               <label className="text-xs font-bold text-gray-300 uppercase tracking-wider block">
-                Ağ Seçimi
+                Select Network
               </label>
 
               <div className="space-y-2">
@@ -764,16 +764,16 @@ export const UserDashboard: React.FC = () => {
               {/* 5. WITHDRAWAL AMOUNT INPUT */}
               <div>
                 <div className="flex items-center justify-between mb-1">
-                  <label className="text-xs font-semibold text-gray-300">Çekim Tutarı (USDT)</label>
+                  <label className="text-xs font-semibold text-gray-300">Withdrawal Amount (USDT)</label>
                   <span className="text-[10px] text-emerald-400 font-mono font-semibold">
-                    Çekilebilir Kâr: ${withdrawableProfit.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                    Withdrawable Profit: ${withdrawableProfit.toLocaleString('en-US', { minimumFractionDigits: 2 })}
                   </span>
                 </div>
 
                 {assignedBalance > 0 && (
                   <div className="text-[10px] text-gray-400 mb-1.5 flex items-center justify-between bg-[#12141c] border border-[#1e2230] px-2.5 py-1.5 rounded-xl">
-                    <span>Tahsis Edilen Sermaye: <b className="text-gray-200 font-mono">${assignedBalance.toFixed(2)}</b> (Çekilemez)</span>
-                    <span>Toplam Bakiye: <b className="text-gray-200 font-mono">${availableBalance.toFixed(2)}</b></span>
+                    <span>Allocated Capital: <b className="text-gray-200 font-mono">${assignedBalance.toFixed(2)}</b> (Non-withdrawable)</span>
+                    <span>Total Balance: <b className="text-gray-200 font-mono">${availableBalance.toFixed(2)}</b></span>
                   </div>
                 )}
                 
@@ -823,7 +823,7 @@ export const UserDashboard: React.FC = () => {
                     onClick={() => setWithdrawAmount(withdrawableProfit.toFixed(2))}
                     className="py-1.5 bg-emerald-600/15 hover:bg-emerald-600/25 active:scale-95 rounded-xl text-[11px] font-bold text-emerald-400 border border-emerald-500/30 transition"
                   >
-                    Tüm Kâr
+                    Max Profit
                   </button>
                 </div>
               </div>
@@ -831,28 +831,28 @@ export const UserDashboard: React.FC = () => {
               {/* 6. RECEIVE AMOUNT & TRC20 FEE CALCULATION */}
               <div className="bg-[#0a0b0f] border border-[#1e2030] p-3 rounded-2xl text-xs space-y-1.5">
                 <div className="flex justify-between text-gray-400">
-                  <span>Hesap Kilit Açma Eşiği:</span>
+                  <span>Account Unlock Threshold:</span>
                   <span className={`font-semibold font-mono ${availableBalance >= 100 ? 'text-emerald-400' : 'text-amber-400'}`}>
                     {availableBalance >= 100 ? 'Unlocked ($100.00 Reached)' : `$100En Az .00 Gerekir (Current: $${availableBalance.toFixed(2)})`}
                   </span>
                 </div>
 
                 <div className="flex justify-between text-gray-400">
-                  <span>Kâr Payı Oranı (%60 Yatırımcı / %40 Platform):</span>
+                  <span>Profit Payout Share (60% Trader / 40% Desk):</span>
                   <span className="font-semibold text-white font-mono">
-                    {availableBalance >= 100 ? `%60 Yatırımcı Payı ($${withdrawableProfit.toFixed(2)})` : 'Requires $100 Balance'}
+                    {availableBalance >= 100 ? `60% Trader Share ($${withdrawableProfit.toFixed(2)})` : 'Requires $100 Balance'}
                   </span>
                 </div>
 
                 {selectedNetwork.fee > 0 && (
                   <div className="flex justify-between text-gray-400">
-                    <span>Ağ Ücreti (TRC20):</span>
+                    <span>Network Fee (TRC20):</span>
                     <span className="font-semibold text-amber-400 font-mono">$1.00 USDT</span>
                   </div>
                 )}
 
                 <div className="flex justify-between text-gray-200 pt-1.5 border-t border-[#1e2030] font-bold">
-                  <span>Hesabınıza Geçecek Net Tutar:</span>
+                  <span>You will receive:</span>
                   <span className="text-emerald-400 font-mono text-sm">
                     ${receiveAmount.toFixed(2)} USDT
                   </span>
@@ -866,17 +866,17 @@ export const UserDashboard: React.FC = () => {
                 className="w-full bg-blue-600 hover:bg-blue-500 active:scale-95 text-white font-semibold py-3.5 rounded-2xl transition flex items-center justify-center gap-2 shadow-lg shadow-blue-600/30 disabled:opacity-40 disabled:cursor-not-allowed mt-2"
               >
                 <Send className="w-4 h-4" />
-                <span>{submitting ? 'Gönderiliyor...' : 'Para Çekimini Onayla'}</span>
+                <span>{submitting ? 'Submitting...' : 'Confirm Withdrawal'}</span>
               </button>
             </form>
           </div>
 
           {/* WITHDRAWAL HISTORY */}
           <div className="space-y-2.5">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-gray-400">Para Çekim Geçmişi</h3>
+            <h3 className="text-xs font-bold uppercase tracking-wider text-gray-400">Withdrawal History</h3>
             {withdrawals.length === 0 ? (
               <div className="bg-[#12131a] border border-[#1e2030] rounded-2xl p-6 text-center text-xs text-gray-500">
-                Henüz para çekim talebi bulunmamaktadır.
+                No withdrawal requests found.
               </div>
             ) : (
               withdrawals.map((w) => (

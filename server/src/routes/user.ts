@@ -319,7 +319,7 @@ router.post('/order-requests', async (req: Request, res: Response) => {
     if (user.availableBalance <= 0) {
       res.status(400).json({
         success: false,
-        error: 'Hesabınız pasif/elenmiş durumdadır ($0 bakiye). Bekleme süresi aktiftir.',
+        error: 'Account is passive/eliminated ($0 balance). Cooldown timer is active.',
       });
       return;
     }
@@ -332,7 +332,7 @@ router.post('/order-requests', async (req: Request, res: Response) => {
     if (openPosition) {
       res.status(400).json({
         success: false,
-        error: 'Şu anda açık bir pozisyonunuz bulunmaktadır. Yeni işlem açmak için mevcut pozisyonunuzu kapatmalısınız.',
+        error: 'You already have an active open position. Please close your current position before opening a new one.',
       });
       return;
     }
@@ -345,13 +345,13 @@ router.post('/order-requests', async (req: Request, res: Response) => {
 
     // 3. Symbol & Direction validation
     if (!symbol || typeof symbol !== 'string' || !symbol.trim()) {
-      res.status(400).json({ success: false, error: 'Parite / İşlem çifti zorunludur (ör. BTC/USDT).' });
+      res.status(400).json({ success: false, error: 'Pair / Asset symbol is required (e.g. BTC/USDT).' });
       return;
     }
 
     const dir = String(direction).toUpperCase();
     if (dir !== 'LONG' && dir !== 'SHORT') {
-      res.status(400).json({ success: false, error: 'Pozisyon yönü LONG veya SHORT olmalıdır.' });
+      res.status(400).json({ success: false, error: 'Position direction must be LONG or SHORT.' });
       return;
     }
 
@@ -364,14 +364,14 @@ router.post('/order-requests', async (req: Request, res: Response) => {
     if (numMargin > 20.0) {
       res.status(400).json({
         success: false,
-        error: 'Marjin izin verilen üst limiti aşıyor. İşlem başına maksimum marjin: $20.00.',
+        error: 'Margin exceeds maximum allowed limit ($20.00 max per trade).',
       });
       return;
     }
     if (numMargin > user.availableBalance) {
       res.status(400).json({
         success: false,
-        error: `Yetersiz bakiye. Kullanılabilir: $${user.availableBalance.toFixed(2)}, istenen marjin: $${numMargin.toFixed(2)}.`,
+        error: `Insufficient balance. Available: $${user.availableBalance.toFixed(2)}, istenen marjin: $${numMargin.toFixed(2)}.`,
       });
       return;
     }
@@ -379,7 +379,7 @@ router.post('/order-requests', async (req: Request, res: Response) => {
     // 5. Entry price validation
     const numEntry = parseFloat(entryPrice);
     if (isNaN(numEntry) || numEntry <= 0) {
-      res.status(400).json({ success: false, error: 'Geçerli bir giriş fiyatı girilmelidir.' });
+      res.status(400).json({ success: false, error: 'Valid entry price is required.' });
       return;
     }
 

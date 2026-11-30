@@ -415,8 +415,8 @@ export const AdminDashboard: React.FC = () => {
       {/* HEADER & CONTROLS */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-white tracking-tight">Yönetici Paneli</h1>
-          <p className="text-xs text-gray-400 mt-1">Yatırımcı bakiyelerini yönetin, işlemleri ve çekim taleplerini takip edin</p>
+          <h1 className="text-2xl font-bold text-white tracking-tight">Administrator Terminal</h1>
+          <p className="text-xs text-gray-400 mt-1">Manage investor balances, record trading outcomes, and approve payouts</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <button
@@ -428,7 +428,7 @@ export const AdminDashboard: React.FC = () => {
             }`}
           >
             <Send className={`w-4 h-4 ${telegramSettings?.isEnabled ? 'text-sky-400' : 'text-gray-400'}`} />
-            <span>{telegramSettings?.isEnabled ? 'Telegram Aktif' : 'Telegram Bildirimleri'}</span>
+            <span>{telegramSettings?.isEnabled ? 'Telegram Active' : 'Telegram Alerts'}</span>
             <Settings className="w-3.5 h-3.5 text-gray-400 ml-0.5" />
           </button>
           <button
@@ -436,7 +436,7 @@ export const AdminDashboard: React.FC = () => {
             className="flex items-center gap-2 bg-blue-600 hover:bg-blue-500 text-white font-medium px-4 py-2.5 rounded-xl text-xs transition shadow-lg shadow-blue-600/20"
           >
             <UserPlus className="w-4 h-4" />
-            <span>Yeni Yatırımcı</span>
+            <span>New Investor</span>
           </button>
           <button
             onClick={fetchData}
@@ -488,7 +488,7 @@ export const AdminDashboard: React.FC = () => {
                     <div className="flex flex-wrap items-center gap-2 mt-2 pt-1.5 border-t border-[#181c2b] text-[10px]">
                       <span className="text-gray-400 font-medium flex items-center gap-1">
                         <ArrowRightLeft className="w-3 h-3 text-amber-400" />
-                        Ters İşlem Önerisi:
+                        Reverse Trade Signal:
                       </span>
                       <span className={`font-mono font-bold px-1.5 py-0.5 rounded border ${
                         ord.direction === 'LONG'
@@ -499,7 +499,7 @@ export const AdminDashboard: React.FC = () => {
                       </span>
                       <span className="text-[10px] text-gray-500 font-mono ml-auto">
                         {new Date(ord.createdAt).toLocaleDateString('tr-TR', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
-                        {ord.status === 'ACTIVE' && <span className="ml-2 text-blue-400 font-bold">• Piyasada Aktif</span>}
+                        {ord.status === 'ACTIVE' && <span className="ml-2 text-blue-400 font-bold">• Active in Market</span>}
                       </span>
                     </div>
                   </div>
@@ -703,7 +703,7 @@ export const AdminDashboard: React.FC = () => {
                   className="w-full bg-gradient-to-r from-emerald-500 to-teal-500 hover:brightness-110 text-black font-extrabold py-3 rounded-xl transition flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/25 text-xs"
                 >
                   <Activity className="w-4 h-4" />
-                  <span>Canlı Pozisyon Aç</span>
+                  <span>Open Live Position</span>
                 </button>
 
                 <button
@@ -711,7 +711,7 @@ export const AdminDashboard: React.FC = () => {
                   className="w-full bg-blue-600 hover:bg-blue-500 text-white font-semibold py-3 rounded-xl transition flex items-center justify-center gap-2 shadow-lg shadow-blue-600/20 text-xs"
                 >
                   <TrendingUp className="w-4 h-4" />
-                  <span>Geçmiş İşlem Kaydet</span>
+                  <span>Log Historical Trade</span>
                 </button>
 
                 <button
@@ -719,7 +719,7 @@ export const AdminDashboard: React.FC = () => {
                   className="w-full bg-[#1e2030] hover:bg-[#282b3f] text-gray-200 font-semibold py-3 rounded-xl transition flex items-center justify-center gap-2 text-xs"
                 >
                   <DollarSign className="w-4 h-4 text-emerald-400" />
-                  <span>Bakiye Yatır / Çek</span>
+                  <span>Deposit / Withdraw Balance</span>
                 </button>
 
                 <button
@@ -727,7 +727,7 @@ export const AdminDashboard: React.FC = () => {
                   className="w-full bg-[#12141c] hover:bg-[#1a1d29] border border-[#1e2230] text-gray-300 font-semibold py-2.5 rounded-xl transition flex items-center justify-center gap-2 text-xs"
                 >
                   <History className="w-4 h-4 text-blue-400" />
-                  <span>İşlem Geçmişini Gör ({userTrades.length})</span>
+                  <span>View Trade History ({userTrades.length})</span>
                 </button>
 
                 {/* DELETE ACCOUNT BUTTON */}
@@ -736,7 +736,7 @@ export const AdminDashboard: React.FC = () => {
                   className="w-full bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/30 font-semibold py-2.5 rounded-xl transition flex items-center justify-center gap-2 text-xs mt-3"
                 >
                   <Trash2 className="w-4 h-4" />
-                  <span>Yatırımcı Hesabını Sil</span>
+                  <span>Delete Investor Account</span>
                 </button>
               </div>
 
@@ -768,10 +768,10 @@ export const AdminDashboard: React.FC = () => {
               <Activity className="w-5 h-5 text-emerald-400" />
               <div>
                 <h3 className="text-sm sm:text-base font-bold text-white">
-                  {selectedUser.fullName} — Canlı Pozisyonlar
+                  {selectedUser.fullName} — Live Positions
                 </h3>
                 <span className="text-[11px] text-gray-400">
-                  Bu yatırımcının panelinde anlık olarak takip edilen açık pozisyonlar
+                  Open positions tracked in real time on this investor's dashboard
                 </span>
               </div>
             </div>

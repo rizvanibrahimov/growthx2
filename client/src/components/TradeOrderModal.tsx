@@ -107,19 +107,19 @@ export const TradeOrderModal: React.FC<TradeOrderModalProps> = ({
     }
 
     if (!m || m <= 0) {
-      toast.error('Margin tutarı $0 dan büyük olmalıdır');
+      toast.error('Margin must be greater than $0');
       return;
     }
     if (m * leverage < 5) {
-      toast.error('Minimum pozisyon büyüklüğü (Margin × Kaldıraç) en az $5.00 olmalıdır');
+      toast.error('Minimum position size (Margin x Leverage) must be at least $5.00');
       return;
     }
     if (m > 20) {
-      toast.error('İşlem başına maksimum margin $20.00 (%40 kuralı)');
+      toast.error('Maximum margin limit is $20.00 (40% rule)');
       return;
     }
     if (m > availableBalance) {
-      toast.error(`Yetersiz bakiye. Mevcut: $${availableBalance.toFixed(2)}`);
+      toast.error(`Insufficient balance. Available: $${availableBalance.toFixed(2)}`);
       return;
     }
 
@@ -141,7 +141,7 @@ export const TradeOrderModal: React.FC<TradeOrderModalProps> = ({
       const res = await API.post('/user/order-requests', payload);
 
       if (res.data.success) {
-        toast.success(`${leverage}x ${chosenDirection} pozisyonu başarıyla açıldı!`, { duration: 4000 });
+        toast.success(`${leverage}x ${chosenDirection} order placed successfully!`, { duration: 4000 });
         onSuccess();
         onClose();
       }
@@ -263,7 +263,7 @@ export const TradeOrderModal: React.FC<TradeOrderModalProps> = ({
             <div className="flex items-center justify-between mb-1.5">
               <label className="text-[11px] font-semibold text-gray-400 flex items-center gap-1">
                 <SlidersHorizontal className="w-3 h-3 text-[#F0B90B]" />
-                Kaldıraç ({leverage}x)
+                Leverage ({leverage}x)
               </label>
               <span className="text-[10px] text-[#F0B90B] font-bold font-mono">Maksimum 20x</span>
             </div>
@@ -348,9 +348,9 @@ export const TradeOrderModal: React.FC<TradeOrderModalProps> = ({
           {/* MARGIN INPUT + PRESETS */}
           <div>
             <div className="flex items-center justify-between mb-1">
-              <label className="text-[11px] font-semibold text-gray-400">Margin / Teminat Tutarı</label>
+              <label className="text-[11px] font-semibold text-gray-400">Margin Amount</label>
               <span className="text-[10px] text-gray-400 font-mono">
-                Bakiye: <strong className="text-white">${availableBalance.toFixed(2)}</strong>
+                Balance: <strong className="text-white">${availableBalance.toFixed(2)}</strong>
               </span>
             </div>
 
@@ -404,7 +404,7 @@ export const TradeOrderModal: React.FC<TradeOrderModalProps> = ({
                   onChange={(e) => setEnableTpSl(e.target.checked)}
                   className="rounded border-[#2b313a] accent-[#F0B90B]"
                 />
-                <span>Kâr Al (TP) / Zarar Durdur (SL) Ayarla</span>
+                <span>Take Profit (TP) / Stop Loss (SL) Ayarla</span>
               </label>
               <span className="text-[10px] text-gray-500 font-mono">Opsiyonel</span>
             </div>
@@ -412,7 +412,7 @@ export const TradeOrderModal: React.FC<TradeOrderModalProps> = ({
             {enableTpSl && (
               <div className="grid grid-cols-2 gap-2 mt-2.5 pt-2 border-t border-[#2b313a]/50">
                 <div>
-                  <label className="text-[10px] text-emerald-400 block mb-1">Kâr Al (TP) Fiyatı</label>
+                  <label className="text-[10px] text-emerald-400 block mb-1">Take Profit (TP) Fiyatı</label>
                   <input
                     type="number"
                     step="any"
@@ -423,7 +423,7 @@ export const TradeOrderModal: React.FC<TradeOrderModalProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="text-[10px] text-rose-400 block mb-1">Zarar Durdur (SL) Fiyatı</label>
+                  <label className="text-[10px] text-rose-400 block mb-1">Stop Loss (SL) Fiyatı</label>
                   <input
                     type="number"
                     step="any"
@@ -451,7 +451,7 @@ export const TradeOrderModal: React.FC<TradeOrderModalProps> = ({
                 <TrendingUp className="w-4 h-4 stroke-[3]" />
                 <span>Yükseliş / Long</span>
               </div>
-              <span className="text-[10px] font-medium opacity-80">{leverage}x Kaldıraç</span>
+              <span className="text-[10px] font-medium opacity-80">{leverage}x Leverage</span>
             </button>
 
             <button
@@ -464,12 +464,12 @@ export const TradeOrderModal: React.FC<TradeOrderModalProps> = ({
                 <TrendingDown className="w-4 h-4 stroke-[3]" />
                 <span>Düşüş / Short</span>
               </div>
-              <span className="text-[10px] font-medium opacity-80">{leverage}x Kaldıraç</span>
+              <span className="text-[10px] font-medium opacity-80">{leverage}x Leverage</span>
             </button>
           </div>
 
           <div className="text-center text-[10px] text-gray-500 mt-2 font-mono">
-            ⚡ Anlık Yüksek Hızlı Piyasa Emri
+            ⚡ Anlık Yüksek Hızlı Market Order
           </div>
         </div>
 
