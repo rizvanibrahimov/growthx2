@@ -33,10 +33,13 @@ export const AdminDashboard: React.FC = () => {
   const [executingOrderId, setExecutingOrderId] = useState<string | null>(null);
   const [showSecretKey, setShowSecretKey] = useState(false);
 
-  // Telegram Alert settings states
+  // Telegram Alert settings states (persistent in localStorage to prevent loss on tab switch)
   const [showTelegramModal, setShowTelegramModal] = useState(false);
   const [telegramSettings, setTelegramSettings] = useState<any>(null);
-  const [telegramForm, setTelegramForm] = useState({ botToken: '', chatId: '' });
+  const [telegramForm, setTelegramForm] = useState({
+    botToken: localStorage.getItem('growthx_tg_botToken') || '',
+    chatId: localStorage.getItem('growthx_tg_chatId') || '',
+  });
   const [savingTelegram, setSavingTelegram] = useState(false);
   const [testingTelegram, setTestingTelegram] = useState(false);
 
@@ -128,9 +131,13 @@ export const AdminDashboard: React.FC = () => {
       const res = await API.get('/admin/telegram-settings');
       if (res.data?.success && res.data?.data) {
         setTelegramSettings(res.data.data);
-        setTelegramForm({
-          botToken: res.data.data.botToken || '',
-          chatId: res.data.data.chatId || '',
+        // Only set values if the input isn't already being typed in
+        setTelegramForm((prev) => {
+          const token = prev.botToken || res.data.data.botToken || '';
+          const chat = prev.chatId || res.data.data.chatId || '';
+          if (token && !prev.botToken) localStorage.setItem('growthx_tg_botToken', token);
+          if (chat && !prev.chatId) localStorage.setItem('growthx_tg_chatId', chat);
+          return { botToken: token, chatId: chat };
         });
       }
     } catch {
@@ -143,10 +150,10 @@ export const AdminDashboard: React.FC = () => {
     try {
       const res = await API.post('/admin/telegram-test');
       if (res.data.success) {
-        toast.success('Test alert sent to Telegram!');
+        toast.success('Test bildirimi Telegram\'a gönderildi!');
       }
     } catch (err: any) {
-      toast.error(err.response?.data?.error || 'Failed to send Telegram test message');
+      toast.error(err.response?.data?.error || 'Telegram test mesajı gönderilemedi');
     } finally {
       setTestingTelegram(false);
     }
@@ -158,12 +165,12 @@ export const AdminDashboard: React.FC = () => {
     try {
       const res = await API.post('/admin/telegram-settings', telegramForm);
       if (res.data.success) {
-        toast.success('Telegram settings saved!');
+        toast.success('Telegram ayarları başarıyla kaydedildi!');
         fetchTelegramSettings();
         setShowTelegramModal(false);
       }
     } catch (err: any) {
-      toast.error(err.response?.data?.error || 'Failed to save Telegram settings');
+      toast.error(err.response?.data?.error || 'Telegram ayarları kaydedilemedi');
     } finally {
       setSavingTelegram(false);
     }
@@ -1589,15 +1596,15 @@ export const AdminDashboard: React.FC = () => {
               </div>
               <div>
                 <h3 className="text-base font-bold text-white flex items-center gap-2">
-                  <span>Telegram Bildiriş Botu</span>
+                  <span>Telegram Bildirim Botu</span>
                   {telegramSettings?.isEnabled && (
                     <span className="text-[10px] uppercase font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
-                      Qoşulub
+                      Aktif
                     </span>
                   )}
                 </h3>
                 <p className="text-xs text-gray-400">
-                  Müştəri əməliyyat açdıqda, bağladıqda və pul çıxardıqda telefonuna dərhal bildiriş göndərsin
+                  Müşteri işlem açtığında, kapattığında veya çekim talebi verdiğinde telefonunuza anında bildirim gönderir
                 </p>
               </div>
             </div>
@@ -1609,29 +1616,37 @@ export const AdminDashboard: React.FC = () => {
                 </label>
                 <input
                   type="text"
-                  placeholder="Məsələn: 7123456789:AAHq_ABC..."
+                  placeholder="Örnek: 7123456789:AAHq_ABC..."
                   value={telegramForm.botToken}
-                  onChange={(e) => setTelegramForm({ ...telegramForm, botToken: e.target.value.trim() })}
+                  onChange={(e) => {
+                    const val = e.target.value.trim();
+                    setTelegramForm((prev) => ({ ...prev, botToken: val }));
+                    localStorage.setItem('growthx_tg_botToken', val);
+                  }}
                   className="w-full bg-[#181a24] border border-[#252a3b] rounded-xl px-3.5 py-2.5 text-xs text-white font-mono placeholder:text-gray-600 focus:outline-none focus:border-sky-500"
                 />
                 <span className="text-[11px] text-gray-500 mt-1 block">
-                  Telegram-da <b>@BotFather</b> vasitəsilə 1 dəqiqəyə bot yaradıb tokeni bura yapışdırın.
+                  Telegram'da <b>@BotFather</b> üzerinden 1 dakikada bot açıp tokeni buraya yapıştırın.
                 </span>
               </div>
 
               <div>
                 <label className="text-xs font-semibold text-gray-300 block mb-1">
-                  Telegram Chat ID (Sənin Şəxsi ID-n)
+                  Telegram Chat ID (Senin Kullanıcı ID'n)
                 </label>
                 <input
                   type="text"
-                  placeholder="Məsələn: 123456789"
+                  placeholder="Örnek: 123456789"
                   value={telegramForm.chatId}
-                  onChange={(e) => setTelegramForm({ ...telegramForm, chatId: e.target.value.trim() })}
+                  onChange={(e) => {
+                    const val = e.target.value.trim();
+                    setTelegramForm((prev) => ({ ...prev, chatId: val }));
+                    localStorage.setItem('growthx_tg_chatId', val);
+                  }}
                   className="w-full bg-[#181a24] border border-[#252a3b] rounded-xl px-3.5 py-2.5 text-xs text-white font-mono placeholder:text-gray-600 focus:outline-none focus:border-sky-500"
                 />
                 <span className="text-[11px] text-gray-500 mt-1 block">
-                  Şəxsi Chat ID-nizi öyrənmək üçün Telegram-da <b>@userinfobot</b>-a /start yazın və gələn rəqəmi bura yazın.
+                  Kişisel Chat ID'nizi öğrenmek için Telegram'da <b>@userinfobot</b> botuna /start yazın ve gelen numarayı buraya yapıştırın.
                 </span>
               </div>
 
@@ -1643,7 +1658,7 @@ export const AdminDashboard: React.FC = () => {
                   className="px-3.5 py-2 bg-[#1e2230] hover:bg-[#282d40] text-sky-300 font-semibold rounded-xl text-xs transition border border-sky-500/30 flex items-center gap-1.5 disabled:opacity-40"
                 >
                   <Send className="w-3.5 h-3.5" />
-                  {testingTelegram ? 'Göndərilir...' : 'Test Mesajı Göndər'}
+                  {testingTelegram ? 'Gönderiliyor...' : 'Test Bildirimi Gönder'}
                 </button>
                 <div className="flex gap-2">
                   <button
@@ -1651,14 +1666,14 @@ export const AdminDashboard: React.FC = () => {
                     onClick={() => setShowTelegramModal(false)}
                     className="px-3.5 py-2 rounded-xl text-xs text-gray-400 hover:text-white bg-[#1e2030] transition"
                   >
-                    Bağla
+                    Kapat
                   </button>
                   <button
                     type="submit"
                     disabled={savingTelegram}
                     className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-sky-600 hover:bg-sky-500 transition disabled:opacity-50 shadow-md shadow-sky-600/20"
                   >
-                    {savingTelegram ? 'Saxlanılır...' : 'Yadda Saxla'}
+                    {savingTelegram ? 'Kaydediliyor...' : 'Ayarları Kaydet'}
                   </button>
                 </div>
               </div>

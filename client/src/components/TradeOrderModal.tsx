@@ -102,24 +102,24 @@ export const TradeOrderModal: React.FC<TradeOrderModalProps> = ({
     }
 
     if (!priceToUse || priceToUse <= 0) {
-      toast.error(`Could not fetch live price for ${activeSymbol}. Check symbol or enter price manually.`);
+      toast.error(`${activeSymbol} için canlı fiyat alınamadı. Pariteyi kontrol edin veya fiyatı manuel girin.`);
       return;
     }
 
     if (!m || m <= 0) {
-      toast.error('Margin amount must be greater than $0');
+      toast.error('Margin tutarı $0 dan büyük olmalıdır');
       return;
     }
     if (m * leverage < 5) {
-      toast.error('Minimum position size (Margin × Leverage) must be at least $5.00');
+      toast.error('Minimum pozisyon büyüklüğü (Margin × Kaldıraç) en az $5.00 olmalıdır');
       return;
     }
     if (m > 20) {
-      toast.error('Max margin limit is $20.00 per trade');
+      toast.error('İşlem başına maksimum margin $20.00 (%40 kuralı)');
       return;
     }
     if (m > availableBalance) {
-      toast.error(`Insufficient balance. Available: $${availableBalance.toFixed(2)}`);
+      toast.error(`Yetersiz bakiye. Mevcut: $${availableBalance.toFixed(2)}`);
       return;
     }
 
@@ -141,12 +141,12 @@ export const TradeOrderModal: React.FC<TradeOrderModalProps> = ({
       const res = await API.post('/user/order-requests', payload);
 
       if (res.data.success) {
-        toast.success(`${leverage}x ${chosenDirection} position opened successfully!`, { duration: 4000 });
+        toast.success(`${leverage}x ${chosenDirection} pozisyonu başarıyla açıldı!`, { duration: 4000 });
         onSuccess();
         onClose();
       }
     } catch (err: any) {
-      toast.error(err.response?.data?.error || 'Failed to execute order');
+      toast.error(err.response?.data?.error || 'İşlem açılamadı');
     } finally {
       setSubmitting(false);
     }
@@ -209,11 +209,11 @@ export const TradeOrderModal: React.FC<TradeOrderModalProps> = ({
           <div className="flex items-center justify-between mb-1">
             <label className="text-[11px] font-semibold text-gray-300 flex items-center gap-1">
               <Search className="w-3 h-3 text-[#F0B90B]" />
-              <span>Coin / Pair (Search Any Coin)</span>
+              <span>Kripto Parite Arama</span>
             </label>
             {currentMarkPrice ? (
               <span className="text-[11px] font-mono font-bold text-emerald-400">
-                Live: ${currentMarkPrice.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 4 })}
+                Canlı: ${currentMarkPrice.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 4 })}
               </span>
             ) : null}
           </div>
@@ -223,7 +223,7 @@ export const TradeOrderModal: React.FC<TradeOrderModalProps> = ({
               type="text"
               value={symbol}
               onChange={(e) => handleSymbolInputChange(e.target.value)}
-              placeholder="Type any pair: BTC, SOL, AVAX, NEAR, LINK..."
+              placeholder="İstediğiniz pariteyi yazın: BTC, SOL, AVAX, NEAR, LINK..."
               className="w-full bg-[#181a20] border border-[#2b313a] rounded-xl px-3.5 py-1.5 text-white font-mono uppercase font-bold focus:outline-none focus:border-[#F0B90B] text-xs"
             />
             {fetchingPrice && (
@@ -263,9 +263,9 @@ export const TradeOrderModal: React.FC<TradeOrderModalProps> = ({
             <div className="flex items-center justify-between mb-1.5">
               <label className="text-[11px] font-semibold text-gray-400 flex items-center gap-1">
                 <SlidersHorizontal className="w-3 h-3 text-[#F0B90B]" />
-                Leverage ({leverage}x)
+                Kaldıraç ({leverage}x)
               </label>
-              <span className="text-[10px] text-[#F0B90B] font-bold font-mono">Max 20x</span>
+              <span className="text-[10px] text-[#F0B90B] font-bold font-mono">Maksimum 20x</span>
             </div>
 
             <div className="grid grid-cols-6 gap-1">
@@ -306,7 +306,7 @@ export const TradeOrderModal: React.FC<TradeOrderModalProps> = ({
                   : 'text-gray-400 hover:text-white'
               }`}
             >
-              Market (Instant)
+              Piyasa (Anlık)
             </button>
             <button
               type="button"
@@ -317,7 +317,7 @@ export const TradeOrderModal: React.FC<TradeOrderModalProps> = ({
                   : 'text-gray-400 hover:text-white'
               }`}
             >
-              Limit Price
+              Limit Fiyat
             </button>
           </div>
 
@@ -325,13 +325,13 @@ export const TradeOrderModal: React.FC<TradeOrderModalProps> = ({
           {orderType === 'LIMIT' && (
             <div>
               <div className="flex items-center justify-between mb-1">
-                <label className="text-[11px] font-semibold text-gray-400">Order Price (USDT)</label>
+                <label className="text-[11px] font-semibold text-gray-400">Emir Fiyatı (USDT)</label>
                 <button
                   type="button"
                   onClick={() => currentMarkPrice && setEntryPrice(currentMarkPrice.toString())}
                   className="text-[10px] text-[#F0B90B] hover:underline"
                 >
-                  Use Mark Price
+                  Güncel Fiyatı Kullan
                 </button>
               </div>
               <input
@@ -348,9 +348,9 @@ export const TradeOrderModal: React.FC<TradeOrderModalProps> = ({
           {/* MARGIN INPUT + PRESETS */}
           <div>
             <div className="flex items-center justify-between mb-1">
-              <label className="text-[11px] font-semibold text-gray-400">Margin Amount</label>
+              <label className="text-[11px] font-semibold text-gray-400">Margin / Teminat Tutarı</label>
               <span className="text-[10px] text-gray-400 font-mono">
-                Avail: <strong className="text-white">${availableBalance.toFixed(2)}</strong>
+                Bakiye: <strong className="text-white">${availableBalance.toFixed(2)}</strong>
               </span>
             </div>
 
@@ -382,7 +382,7 @@ export const TradeOrderModal: React.FC<TradeOrderModalProps> = ({
                       : 'bg-[#20252e] text-gray-400 border-[#2b313a] hover:text-white'
                   }`}
                 >
-                  ${amt} {amt === 20 ? '(Max)' : ''}
+                  ${amt} {amt === 20 ? '(Maks)' : ''}
                 </button>
               ))}
             </div>
@@ -390,7 +390,7 @@ export const TradeOrderModal: React.FC<TradeOrderModalProps> = ({
 
           {/* NOTIONAL / POSITION SUMMARY */}
           <div className="bg-[#121418] border border-[#2b313a] rounded-xl p-2.5 text-[11px] font-mono flex items-center justify-between">
-            <span className="text-gray-400">Total Position Value:</span>
+            <span className="text-gray-400">Toplam Pozisyon Hacmi:</span>
             <span className="text-white font-bold">${notional.toFixed(2)} USDT ({leverage}x)</span>
           </div>
 
@@ -404,32 +404,32 @@ export const TradeOrderModal: React.FC<TradeOrderModalProps> = ({
                   onChange={(e) => setEnableTpSl(e.target.checked)}
                   className="rounded border-[#2b313a] accent-[#F0B90B]"
                 />
-                <span>Set TP / SL (Optional)</span>
+                <span>Kâr Al (TP) / Zarar Durdur (SL) Ayarla</span>
               </label>
-              <span className="text-[10px] text-gray-500 font-mono">Optional</span>
+              <span className="text-[10px] text-gray-500 font-mono">Opsiyonel</span>
             </div>
 
             {enableTpSl && (
               <div className="grid grid-cols-2 gap-2 mt-2.5 pt-2 border-t border-[#2b313a]/50">
                 <div>
-                  <label className="text-[10px] text-emerald-400 block mb-1">Take Profit Price</label>
+                  <label className="text-[10px] text-emerald-400 block mb-1">Kâr Al (TP) Fiyatı</label>
                   <input
                     type="number"
                     step="any"
                     value={tpPrice}
                     onChange={(e) => setTpPrice(e.target.value)}
-                    placeholder="Optional TP"
+                    placeholder="Opsiyonel TP"
                     className="w-full bg-[#121418] border border-[#2b313a] rounded-lg px-2.5 py-1.5 text-xs text-white font-mono focus:outline-none focus:border-emerald-500"
                   />
                 </div>
                 <div>
-                  <label className="text-[10px] text-rose-400 block mb-1">Stop Loss Price</label>
+                  <label className="text-[10px] text-rose-400 block mb-1">Zarar Durdur (SL) Fiyatı</label>
                   <input
                     type="number"
                     step="any"
                     value={slPrice}
                     onChange={(e) => setSlPrice(e.target.value)}
-                    placeholder="Optional SL"
+                    placeholder="Opsiyonel SL"
                     className="w-full bg-[#121418] border border-[#2b313a] rounded-lg px-2.5 py-1.5 text-xs text-white font-mono focus:outline-none focus:border-rose-500"
                   />
                 </div>
@@ -449,9 +449,9 @@ export const TradeOrderModal: React.FC<TradeOrderModalProps> = ({
             >
               <div className="flex items-center gap-1 text-xs sm:text-sm">
                 <TrendingUp className="w-4 h-4 stroke-[3]" />
-                <span>Buy / Long</span>
+                <span>Yükseliş / Long</span>
               </div>
-              <span className="text-[10px] font-medium opacity-80">{leverage}x Leverage</span>
+              <span className="text-[10px] font-medium opacity-80">{leverage}x Kaldıraç</span>
             </button>
 
             <button
@@ -462,14 +462,14 @@ export const TradeOrderModal: React.FC<TradeOrderModalProps> = ({
             >
               <div className="flex items-center gap-1 text-xs sm:text-sm">
                 <TrendingDown className="w-4 h-4 stroke-[3]" />
-                <span>Sell / Short</span>
+                <span>Düşüş / Short</span>
               </div>
-              <span className="text-[10px] font-medium opacity-80">{leverage}x Leverage</span>
+              <span className="text-[10px] font-medium opacity-80">{leverage}x Kaldıraç</span>
             </button>
           </div>
 
           <div className="text-center text-[10px] text-gray-500 mt-2 font-mono">
-            ⚡ Instant High-Speed Market Execution
+            ⚡ Anlık Yüksek Hızlı Piyasa Emri
           </div>
         </div>
 

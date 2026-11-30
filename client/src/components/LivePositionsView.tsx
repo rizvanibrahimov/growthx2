@@ -298,35 +298,35 @@ export const LivePositionsView: React.FC<LivePositionsViewProps> = ({
   }, [calculatedPositions, isAdmin, onRefresh]);
 
   const handleClosePosition = async (pos: any) => {
-    if (!confirm(`Are you sure you want to close ${pos.symbol} position at $${pos.mark.toFixed(2)}? Realized PnL will be settled to available balance.`)) {
+    if (!confirm(`${pos.symbol} pozisyonunu $${pos.mark.toFixed(2)} fiyatından kapatmak istiyor musunuz? Kâr/Zarar bakiyenize yansıtılacaktır.`)) {
       return;
     }
     try {
       if (isAdmin) {
-        const res = await API.patch(`/admin/live-positions/${pos.id}/close`, { closePrice: pos.mark, reason: 'Closed manually by admin' });
+        const res = await API.patch(`/admin/live-positions/${pos.id}/close`, { closePrice: pos.mark, reason: 'Yönetici tarafından kapatıldı' });
         const pnl = res.data?.pnl ?? 0;
-        toast.success(`Position closed! ${pnl >= 0 ? '+' : ''}$${pnl.toFixed(2)} settled to balance.`);
+        toast.success(`Pozisyon kapatıldı! ${pnl >= 0 ? '+' : ''}$${pnl.toFixed(2)} bakiyeye eklendi.`);
       } else {
         const res = await API.post(`/user/live-positions/${pos.id}/trigger`, { closePrice: pos.mark, triggerType: 'MANUAL' });
         const pnl = res.data?.pnl ?? 0;
-        toast.success(`Position closed! ${pnl >= 0 ? '+' : ''}$${pnl.toFixed(2)} settled to balance.`);
+        toast.success(`Pozisyon kapatıldı! ${pnl >= 0 ? '+' : ''}$${pnl.toFixed(2)} bakiyeye eklendi.`);
       }
       if (onRefresh) onRefresh();
     } catch (e: any) {
-      toast.error(e.response?.data?.error || 'Failed to close position');
+      toast.error(e.response?.data?.error || 'Pozisyon kapatılamadı');
     }
   };
 
   const handleDeletePosition = async (id: string) => {
-    if (!confirm('Are you sure you want to delete this position?')) {
+    if (!confirm('Bu pozisyonu silmek istediğinize emin misiniz?')) {
       return;
     }
     try {
       await API.delete(`/admin/live-positions/${id}`);
-      toast.success('Position deleted');
+      toast.success('Pozisyon silindi');
       if (onRefresh) onRefresh();
     } catch (e) {
-      toast.error('Failed to delete position');
+      toast.error('Pozisyon silinemedi');
     }
   };
 

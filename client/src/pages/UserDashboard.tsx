@@ -344,7 +344,7 @@ export const UserDashboard: React.FC = () => {
             activeTab === 'home' ? 'bg-blue-600 text-white font-bold shadow-md shadow-blue-600/30' : 'text-gray-400 hover:text-white'
           }`}
         >
-          Overview
+          Genel Bakış
         </button>
         <button
           onClick={() => setActiveTab('live')}
@@ -353,7 +353,7 @@ export const UserDashboard: React.FC = () => {
           }`}
         >
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-          <span>Live ({livePositions.length})</span>
+          <span>Canlı ({livePositions.length})</span>
         </button>
         <button
           onClick={() => setActiveTab('trades')}
@@ -361,7 +361,7 @@ export const UserDashboard: React.FC = () => {
             activeTab === 'trades' ? 'bg-blue-600 text-white font-bold shadow-md shadow-blue-600/30' : 'text-gray-400 hover:text-white'
           }`}
         >
-          Trades ({trades.length})
+          İşlemler ({trades.length})
         </button>
         <button
           onClick={() => setActiveTab('withdraw')}
@@ -369,7 +369,7 @@ export const UserDashboard: React.FC = () => {
             activeTab === 'withdraw' ? 'bg-blue-600 text-white font-bold shadow-md shadow-blue-600/30' : 'text-gray-400 hover:text-white'
           }`}
         >
-          Withdraw
+          Para Çek
         </button>
         <button
           onClick={() => setActiveTab('history')}
@@ -377,7 +377,7 @@ export const UserDashboard: React.FC = () => {
             activeTab === 'history' ? 'bg-blue-600 text-white font-bold shadow-md shadow-blue-600/30' : 'text-gray-400 hover:text-white'
           }`}
         >
-          History
+          Geçmiş
         </button>
       </div>
 
@@ -433,11 +433,11 @@ export const UserDashboard: React.FC = () => {
             <div className="flex items-center justify-between text-gray-400 text-xs font-medium mb-2">
               <span className="flex items-center gap-1.5">
                 <Wallet className="w-4 h-4 text-blue-400" />
-                Net Portfolio Equity (USDT)
+                Net Portföy Değeri (USDT)
               </span>
               <span className="text-[10px] bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 px-2 py-0.5 rounded-full font-bold flex items-center gap-1">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
-                LIVE
+                CANLI
               </span>
             </div>
 
@@ -450,27 +450,27 @@ export const UserDashboard: React.FC = () => {
                     ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30' 
                     : 'bg-rose-500/15 text-rose-400 border border-rose-500/30'
                 }`}>
-                  {totalUnrealizedPnL >= 0 ? '+' : ''}${totalUnrealizedPnL.toFixed(2)} Live PnL
+                  {totalUnrealizedPnL >= 0 ? '+' : ''}${totalUnrealizedPnL.toFixed(2)} Canlı PnL
                 </span>
               )}
             </div>
 
             {/* BREAKDOWN SUB-BAR */}
             <div className="flex items-center gap-3 text-[11px] text-gray-400 mb-3 bg-[#0d0e17]/60 px-3 py-1.5 rounded-xl border border-[#1e2238]/60">
-              <span>Wallet: <strong className="text-gray-200 font-mono">${availableBalance.toLocaleString('en-US', { minimumFractionDigits: 2 })}</strong></span>
+              <span>Cüzdan: <strong className="text-gray-200 font-mono">${availableBalance.toLocaleString('en-US', { minimumFractionDigits: 2 })}</strong></span>
               <span className="text-gray-600">|</span>
-              <span>Open Positions: <strong className="text-blue-400 font-mono">{(livePositions || []).filter((p: any) => p.status === 'OPEN').length} active</strong></span>
+              <span>Açık Pozisyonlar: <strong className="text-blue-400 font-mono">{(livePositions || []).filter((p: any) => p.status === 'OPEN').length} aktif</strong></span>
             </div>
 
             {/* PnL STATUS */}
             <div className="flex items-center gap-2 mt-3 pt-3 border-t border-[#1e2238]/60 text-xs">
-              <span className="text-gray-400">Total Net Return:</span>
+              <span className="text-gray-400">Toplam Net Getiri:</span>
               <div className={`font-bold flex items-center gap-1 ${netPnL >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
                 {netPnL >= 0 ? <ArrowUpRight className="w-3.5 h-3.5" /> : <ArrowDownRight className="w-3.5 h-3.5" />}
                 <span>{netPnL >= 0 ? '+' : ''}${netPnL.toLocaleString('en-US', { minimumFractionDigits: 2 })}</span>
               </div>
               <span className="text-gray-500">•</span>
-              <span className="text-gray-400">Win Rate: {data?.stats?.winRate || 0}%</span>
+              <span className="text-gray-400">Kazanma Oranı: {data?.stats?.winRate || 0}%</span>
             </div>
 
             {/* QUICK ACTIONS */}
@@ -481,7 +481,7 @@ export const UserDashboard: React.FC = () => {
                 className="w-full bg-[#F0B90B] hover:brightness-110 active:scale-95 text-black font-extrabold py-3 px-4 rounded-xl text-xs transition text-center shadow-lg shadow-[#F0B90B]/20 flex items-center justify-center gap-2"
               >
                 <Zap className="w-4 h-4 fill-black" />
-                <span>Trade Futures</span>
+                <span>Vadeli İşlem Aç</span>
               </button>
               <div className="grid grid-cols-2 gap-2">
                 <button
@@ -490,7 +490,7 @@ export const UserDashboard: React.FC = () => {
                   disabled={availableBalance < 100}
                   className="w-full bg-[#161a29] hover:bg-[#1e2338] border border-[#252a3e] disabled:opacity-40 disabled:cursor-not-allowed active:scale-95 text-gray-200 font-semibold py-2.5 px-3 rounded-xl text-xs transition text-center truncate"
                 >
-                  Withdraw {availableBalance < 100 ? '(Min $100)' : 'Profit'}
+                  Para Çek {availableBalance < 100 ? '(Min $100)' : ''}
                 </button>
                 <a
                   href="https://t.me/whorizone"
@@ -499,7 +499,7 @@ export const UserDashboard: React.FC = () => {
                   className="w-full bg-[#161a29] hover:bg-[#1e2338] border border-[#252a3e] active:scale-95 text-gray-300 font-semibold py-2.5 px-3 rounded-xl text-xs transition text-center truncate flex items-center justify-center gap-1"
                 >
                   <MessageCircle className="w-3.5 h-3.5 text-blue-400" />
-                  <span>Support (@whorizone)</span>
+                  <span>Destek (@whorizone)</span>
                 </a>
               </div>
             </div>

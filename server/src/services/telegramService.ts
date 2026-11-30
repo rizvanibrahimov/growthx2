@@ -61,20 +61,20 @@ export class TelegramService {
     const notional = (order.margin * order.leverage).toFixed(2);
 
     const message = `
-⚡ <b>YENİ TİCARƏT ƏMƏLİYYATI (GrowthX)</b>
+⚡ <b>YENİ İŞLEM BİLDİRİMİ (GrowthX)</b>
 
-👤 <b>Müştəri:</b> ${user.fullName || user.email}
-🪙 <b>Cütlük:</b> <code>${cleanSymbol}</code>
-📊 <b>Müştəri Əmri:</b> <b>${order.direction}</b>
-⚡ <b>TƏRS ƏMƏLİYYAT (Sənin Üçün):</b> <b>${reverseDirection}</b>
+👤 <b>Müşteri:</b> ${user.fullName || user.email}
+🪙 <b>Parite:</b> <code>${cleanSymbol}</code>
+📊 <b>Müşteri Emri:</b> <b>${order.direction}</b>
+⚡ <b>TERS İŞLEM (Senin Açacağın):</b> <b>${reverseDirection}</b>
 
-💵 <b>Margin:</b> $${order.margin} (${order.leverage}x) — Həcm: $${notional}
-📈 <b>Giriş Qiyməti:</b> $${order.entryPrice}
-🎯 <b>Take Profit (TP):</b> ${order.tp ? `$${order.tp}` : 'Yoxdur'}
-🛑 <b>Stop Loss (SL):</b> ${order.sl ? `$${order.sl}` : 'Yoxdur'}
+💵 <b>Margin:</b> $${order.margin} (${order.leverage}x) — Hacim: $${notional}
+📈 <b>Giriş Fiyatı:</b> $${order.entryPrice}
+🎯 <b>Take Profit (TP):</b> ${order.tp ? `$${order.tp}` : 'Yok'}
+🛑 <b>Stop Loss (SL):</b> ${order.sl ? `$${order.sl}` : 'Yok'}
 
-💰 <b>Müştərinin Balansı:</b> $${user.availableBalance.toFixed(2)}
-⏰ <b>Tarix:</b> ${new Date().toLocaleTimeString('az-AZ', { timeZone: 'Asia/Baku' })}
+💰 <b>Müşteri Bakiyesi:</b> $${user.availableBalance.toFixed(2)}
+⏰ <b>Saat:</b> ${new Date().toLocaleTimeString('tr-TR', { timeZone: 'Europe/Istanbul' })}
 `.trim();
 
     await this.sendMessage(message);
@@ -96,15 +96,15 @@ export class TelegramService {
     const emoji = isProfit ? '🟢' : '🔴';
 
     const message = `
-${emoji} <b>ƏMƏLİYYAT BAĞLANDI (GrowthX)</b>
+${emoji} <b>POZİSYON KAPANDI (GrowthX)</b>
 
-👤 <b>Müştəri:</b> ${data.user.fullName || data.user.email}
-🪙 <b>Cütlük:</b> <code>${data.symbol}</code> (${data.direction})
-💵 <b>Çıxış Qiyməti:</b> ${data.exitPrice ? `$${data.exitPrice}` : 'Bazar qiyməti'}
-📈 <b>Nəticə (PnL):</b> <b>${sign}$${data.pnl.toFixed(2)}</b>
-📝 <b>Səbəb:</b> ${data.reason || 'Bazar Kapanışı'}
+👤 <b>Müşteri:</b> ${data.user.fullName || data.user.email}
+🪙 <b>Parite:</b> <code>${data.symbol}</code> (${data.direction})
+💵 <b>Kapanış Fiyatı:</b> ${data.exitPrice ? `$${data.exitPrice}` : 'Piyasa Fiyatı'}
+📈 <b>Kâr / Zarar (PnL):</b> <b>${sign}$${data.pnl.toFixed(2)}</b>
+📝 <b>Kapanış Sebebi:</b> ${data.reason || 'Piyasa Kapanışı'}
 
-⏰ <b>Tarix:</b> ${new Date().toLocaleTimeString('az-AZ', { timeZone: 'Asia/Baku' })}
+⏰ <b>Saat:</b> ${new Date().toLocaleTimeString('tr-TR', { timeZone: 'Europe/Istanbul' })}
 `.trim();
 
     await this.sendMessage(message);
@@ -120,14 +120,14 @@ ${emoji} <b>ƏMƏLİYYAT BAĞLANDI (GrowthX)</b>
     destination: string;
   }): Promise<void> {
     const message = `
-💳 <b>YENİ PUL ÇIXARIŞI TƏLƏBİ (GrowthX)</b>
+💳 <b>YENİ ÇEKİM TALEBİ (GrowthX)</b>
 
-👤 <b>Müştəri:</b> ${data.user.fullName || data.user.email}
-💵 <b>Məbləğ:</b> $${data.amount.toFixed(2)} USDT
-🏦 <b>Şəbəkə/Üsul:</b> ${data.method}
-📬 <b>Ünvan / UID:</b> <code>${data.destination}</code>
+👤 <b>Müşteri:</b> ${data.user.fullName || data.user.email}
+💵 <b>Çekim Tutarı:</b> $${data.amount.toFixed(2)} USDT
+🏦 <b>Ağ / Yöntem:</b> ${data.method}
+📬 <b>Cüzdan Adresi / UID:</b> <code>${data.destination}</code>
 
-⏰ <b>Tarix:</b> ${new Date().toLocaleTimeString('az-AZ', { timeZone: 'Asia/Baku' })}
+⏰ <b>Saat:</b> ${new Date().toLocaleTimeString('tr-TR', { timeZone: 'Europe/Istanbul' })}
 `.trim();
 
     await this.sendMessage(message);
