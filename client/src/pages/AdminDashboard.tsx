@@ -5,7 +5,7 @@ import {
   Users, UserPlus, DollarSign, CheckCircle, 
   XCircle, Clock, TrendingUp, RefreshCw, ChevronRight, Activity, ArrowUpRight, ArrowDownRight,
   Trash2, AlertTriangle, Plus, History, X, Zap, Settings, ShieldCheck, ArrowRightLeft,
-  Eye, EyeOff
+  Eye, EyeOff, Copy
 } from 'lucide-react';
 import { LivePositionsView } from '../components/LivePositionsView';
 import { LivePositionModal } from '../components/LivePositionModal';
@@ -1374,6 +1374,26 @@ export const AdminDashboard: React.FC = () => {
               </div>
             )}
 
+            {/* SERVER OUTBOUND IP BANNER (FOR BINANCE TRUSTED IP WHITELIST) */}
+            {binanceSettings?.serverIp && (
+              <div className="p-2.5 bg-[#141824] border border-blue-500/30 rounded-xl flex items-center justify-between text-xs">
+                <div>
+                  <span className="text-[10px] text-gray-400 block">Server Outbound IP (Paste into Binance Trusted IPs if restricted):</span>
+                  <span className="font-mono font-bold text-blue-400">{binanceSettings.serverIp}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigator.clipboard.writeText(binanceSettings.serverIp);
+                    toast.success('Server IP copied to clipboard!');
+                  }}
+                  className="px-2.5 py-1 bg-blue-600/20 hover:bg-blue-600/30 text-blue-300 rounded-lg text-[10px] font-bold border border-blue-500/30 flex items-center gap-1 transition shrink-0"
+                >
+                  <Copy className="w-3 h-3" /> Copy IP
+                </button>
+              </div>
+            )}
+
             <form onSubmit={handleSaveBinance} className="space-y-3.5 text-xs">
               <div>
                 <label className="text-xs text-gray-300 font-semibold block mb-1">
@@ -1383,9 +1403,15 @@ export const AdminDashboard: React.FC = () => {
                   type="text"
                   placeholder="Paste your Binance API Key here"
                   value={binanceForm.apiKey}
-                  onChange={(e) => setBinanceForm({ ...binanceForm, apiKey: e.target.value })}
+                  onChange={(e) => setBinanceForm({ ...binanceForm, apiKey: e.target.value.trim() })}
                   className="w-full bg-[#0a0b0f] border border-[#1e2030] focus:border-amber-400 rounded-xl px-3.5 py-2.5 text-white font-mono text-xs focus:outline-none"
                 />
+                <div className="flex justify-between items-center mt-1 text-[10px] font-mono">
+                  <span className="text-gray-500">Length: {binanceForm.apiKey.trim().length} / 64</span>
+                  {binanceForm.apiKey.trim().length > 0 && binanceForm.apiKey.trim().length === 64 && (
+                    <span className="text-emerald-400 font-bold">✓ 64 chars</span>
+                  )}
+                </div>
               </div>
 
               <div>
@@ -1397,7 +1423,7 @@ export const AdminDashboard: React.FC = () => {
                     type={showSecretKey ? 'text' : 'password'}
                     placeholder="Paste your Binance Secret Key here"
                     value={binanceForm.secretKey}
-                    onChange={(e) => setBinanceForm({ ...binanceForm, secretKey: e.target.value })}
+                    onChange={(e) => setBinanceForm({ ...binanceForm, secretKey: e.target.value.trim() })}
                     className="w-full bg-[#0a0b0f] border border-[#1e2030] focus:border-amber-400 rounded-xl pl-3.5 pr-10 py-2.5 text-white font-mono text-xs focus:outline-none"
                   />
                   <button
@@ -1408,6 +1434,17 @@ export const AdminDashboard: React.FC = () => {
                   >
                     {showSecretKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
+                </div>
+                <div className="flex justify-between items-center mt-1 text-[10px] font-mono">
+                  <span className="text-gray-500">Length: {binanceForm.secretKey.trim().length} / 64</span>
+                  {binanceForm.secretKey.trim().length > 0 && binanceForm.secretKey.trim().length !== 64 && (
+                    <span className="text-rose-400 font-bold">
+                      ⚠️ Incomplete! Must be exactly 64 characters (currently {binanceForm.secretKey.trim().length})
+                    </span>
+                  )}
+                  {binanceForm.secretKey.trim().length === 64 && (
+                    <span className="text-emerald-400 font-bold">✓ 64 chars</span>
+                  )}
                 </div>
               </div>
 

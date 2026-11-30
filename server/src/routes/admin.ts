@@ -866,6 +866,15 @@ router.get('/binance-settings', async (_req: Request, res: Response) => {
   try {
     const config = await BinanceFuturesService.getConfig();
     let connectionInfo: any = { connected: false };
+    let serverIp = '';
+
+    try {
+      const ipRes = await fetch('https://api.ipify.org?format=json');
+      const ipData: any = await ipRes.json();
+      serverIp = ipData.ip || '';
+    } catch {
+      // fallback
+    }
 
     if (config.apiKey && config.secretKey) {
       try {
@@ -883,6 +892,7 @@ router.get('/binance-settings', async (_req: Request, res: Response) => {
         hasSecretKey: Boolean(config.secretKey),
         isTestnet: config.isTestnet,
         autoHedgeEnabled: config.autoHedgeEnabled || false,
+        serverIp,
         connection: connectionInfo,
       },
     });
