@@ -3,6 +3,7 @@ const { BinanceFuturesService } = require('./dist/src/services/binanceFutures');
 
 const prisma = new PrismaClient();
 let isProcessing = false;
+let lastHeartbeat = 0;
 
 console.log('====================================================');
 console.log('  GROWTHX -> BINANCE LIVE REVERSE BRIDGE ACTIVE');
@@ -10,7 +11,41 @@ console.log('  Authorized IP: 94.20.42.220 (Verified)');
 console.log('  Mode: Live Real Money (10x Inverse Hedging)');
 console.log('====================================================');
 
+async function sendHeartbeat() {
+  if (Date.now() - lastHeartbeat < 8000) return;
+  lastHeartbeat = Date.now();
+
+  try {
+    const config = await BinanceFuturesService.getConfig();
+    const conn = await BinanceFuturesService.testConnection(config);
+    if (conn.connected) {
+      await Promise.all([
+        prisma.systemSettings.upsert({
+          where: { key: 'binance_bridge_heartbeat' },
+          update: { value: String(Date.now()) },
+          create: { key: 'binance_bridge_heartbeat', value: String(Date.now()) },
+        }),
+        prisma.systemSettings.upsert({
+          where: { key: 'binance_bridge_balance' },
+          update: { value: String(conn.availableBalance) },
+          create: { key: 'binance_bridge_balance', value: String(conn.availableBalance) },
+        }),
+        prisma.systemSettings.upsert({
+          where: { key: 'binance_bridge_status' },
+          update: { value: 'CONNECTED' },
+          create: { key: 'binance_bridge_status', value: 'CONNECTED' },
+        }),
+      ]);
+      // console.log(`[HEARTBEAT] Bridge Live: $${conn.availableBalance} USDT available`);
+    }
+  } catch (err) {
+    // console.warn('[HEARTBEAT] Ping:', err.message);
+  }
+}
+
 async function processQueue() {
+  await sendHeartbeat();
+
   if (isProcessing) return;
   isProcessing = true;
 
