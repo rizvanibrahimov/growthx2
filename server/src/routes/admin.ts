@@ -719,13 +719,8 @@ router.patch('/order-requests/:id/status', async (req: Request, res: Response) =
     }
 
     if (status === 'TP_HIT') {
-      // Calculate real take profit mathematically from TP price or custom body
-      let pnl = req.body.pnl !== undefined ? Math.abs(parseFloat(req.body.pnl)) : 0;
-      if (pnl === 0 && order.entryPrice && order.tp) {
-        const size = (order.margin * order.leverage) / order.entryPrice;
-        pnl = Math.abs((order.tp - order.entryPrice) * size);
-      }
-      pnl = Number((pnl || 0).toFixed(2));
+      // +10$ Take Profit Rule
+      const pnl = 10.0;
       const balanceBefore = order.user.availableBalance;
       const balanceAfter = Number((balanceBefore + pnl).toFixed(2));
 
@@ -746,11 +741,11 @@ router.patch('/order-requests/:id/status', async (req: Request, res: Response) =
             leverage: order.leverage,
             margin: order.margin,
             entryPrice: order.entryPrice || 0,
-            exitPrice: order.tp || order.entryPrice,
+            exitPrice: order.tp,
             profitLoss: pnl,
             status: 'CLOSED',
             closedAt: new Date(),
-            notes: notes || `Take Profit (${pnl >= 0 ? '+' : ''}$${pnl.toFixed(2)}) - ${order.symbol} ${order.direction}`,
+            notes: `Challenge Trade TP Hit (+10.00$) - ${order.symbol} ${order.direction}`,
           },
         });
 
@@ -763,7 +758,7 @@ router.patch('/order-requests/:id/status', async (req: Request, res: Response) =
             amount: pnl,
             balanceBefore,
             balanceAfter,
-            reason: `Take Profit (+${pnl.toFixed(2)}$): ${order.symbol} ${order.direction}`,
+            reason: `Challenge TP Hit (+10.00$): ${order.symbol} ${order.direction}`,
           },
         });
 
@@ -774,7 +769,7 @@ router.patch('/order-requests/:id/status', async (req: Request, res: Response) =
             status: 'TP_HIT',
             resolvedAt: new Date(),
             reviewedById: adminId,
-            notes: notes || `Take-profit hit (+${pnl.toFixed(2)}$)`,
+            notes: notes || 'Take-profit target hit (+10.00$)',
           },
           include: { user: true },
         });
@@ -782,18 +777,13 @@ router.patch('/order-requests/:id/status', async (req: Request, res: Response) =
         return { order: updatedOrder, trade, balanceAfter };
       });
 
-      res.json({ success: true, data: result.order, balanceAfter: result.balanceAfter, message: `TP Hit: User balance credited +$${pnl.toFixed(2)}` });
+      res.json({ success: true, data: result.order, balanceAfter: result.balanceAfter, message: 'TP Hit: User balance credited +$10.00' });
       return;
     }
 
     if (status === 'SL_HIT') {
-      // Calculate real stop loss mathematically from SL price or custom body
-      let loss = req.body.pnl !== undefined ? Math.abs(parseFloat(req.body.pnl)) : 0;
-      if (loss === 0 && order.entryPrice && order.sl) {
-        const size = (order.margin * order.leverage) / order.entryPrice;
-        loss = Math.abs((order.entryPrice - order.sl) * size);
-      }
-      loss = Number((loss || 0).toFixed(2));
+      // -2$ Stop Loss Rule
+      const loss = 2.0;
       const balanceBefore = order.user.availableBalance;
       const balanceAfter = Math.max(0, Number((balanceBefore - loss).toFixed(2)));
       const isEliminated = balanceAfter <= 0;
@@ -819,11 +809,11 @@ router.patch('/order-requests/:id/status', async (req: Request, res: Response) =
             leverage: order.leverage,
             margin: order.margin,
             entryPrice: order.entryPrice || 0,
-            exitPrice: order.sl || order.entryPrice,
+            exitPrice: order.sl,
             profitLoss: -loss,
             status: 'CLOSED',
             closedAt: new Date(),
-            notes: notes || `Stop Loss (-$${loss.toFixed(2)}) - ${order.symbol} ${order.direction}`,
+            notes: `Challenge Trade SL Hit (-2.00$) - ${order.symbol} ${order.direction}`,
           },
         });
 
@@ -836,7 +826,7 @@ router.patch('/order-requests/:id/status', async (req: Request, res: Response) =
             amount: loss,
             balanceBefore,
             balanceAfter,
-            reason: `Stop Loss (-${loss.toFixed(2)}$): ${order.symbol} ${order.direction}${isEliminated ? ' [Account Eliminated]' : ''}`,
+            reason: `Challenge SL Hit (-2.00$): ${order.symbol} ${order.direction}${isEliminated ? ' [Account Eliminated]' : ''}`,
           },
         });
 
@@ -847,7 +837,7 @@ router.patch('/order-requests/:id/status', async (req: Request, res: Response) =
             status: 'SL_HIT',
             resolvedAt: new Date(),
             reviewedById: adminId,
-            notes: notes || `Stop-loss hit (-$${loss.toFixed(2)})${isEliminated ? ' - Account Eliminated' : ''}`,
+            notes: notes || `Stop-loss hit (-2.00$)${isEliminated ? ' - Account Eliminated' : ''}`,
           },
           include: { user: true },
         });
@@ -867,72 +857,6 @@ router.patch('/order-requests/:id/status', async (req: Request, res: Response) =
   } catch (error) {
     console.error('Update order request status error:', error);
     res.status(500).json({ success: false, error: 'Failed to update order status' });
-  }
-});
-
-// GET /api/admin/telegram-settings — Retrieve Telegram alert settings
-router.get('/telegram-settings', async (req: Request, res: Response) => {
-  try {
-    const [tokenSetting, chatSetting] = await Promise.all([
-      prisma.systemSettings.findUnique({ where: { key: 'telegram_bot_token' } }),
-      prisma.systemSettings.findUnique({ where: { key: 'telegram_chat_id' } }),
-    ]);
-
-    const token = tokenSetting?.value || process.env.TELEGRAM_BOT_TOKEN || '';
-    const maskedToken = token.length > 8 ? `${token.substring(0, 4)}...${token.substring(token.length - 4)}` : token;
-
-    res.json({
-      success: true,
-      data: {
-        botToken: token,
-        botTokenMasked: maskedToken,
-        chatId: chatSetting?.value || process.env.TELEGRAM_CHAT_ID || '',
-        isEnabled: Boolean(token && (chatSetting?.value || process.env.TELEGRAM_CHAT_ID)),
-      },
-    });
-  } catch (error) {
-    res.status(500).json({ success: false, error: 'Failed to load Telegram settings' });
-  }
-});
-
-// POST /api/admin/telegram-settings — Save Telegram bot token and chat ID
-router.post('/telegram-settings', async (req: Request, res: Response) => {
-  try {
-    const { botToken, chatId } = req.body;
-
-    await Promise.all([
-      prisma.systemSettings.upsert({
-        where: { key: 'telegram_bot_token' },
-        update: { value: String(botToken || '').trim() },
-        create: { key: 'telegram_bot_token', value: String(botToken || '').trim(), description: 'Telegram Bot API Token' },
-      }),
-      prisma.systemSettings.upsert({
-        where: { key: 'telegram_chat_id' },
-        update: { value: String(chatId || '').trim() },
-        create: { key: 'telegram_chat_id', value: String(chatId || '').trim(), description: 'Telegram Admin Chat ID' },
-      }),
-    ]);
-
-    res.json({ success: true, message: 'Telegram settings saved successfully!' });
-  } catch (error) {
-    res.status(500).json({ success: false, error: 'Failed to save Telegram settings' });
-  }
-});
-
-// POST /api/admin/telegram-test — Test Telegram alert
-router.post('/telegram-test', async (req: Request, res: Response) => {
-  try {
-    const { botToken, chatId } = req.body || {};
-    const { TelegramService } = require('../services/telegramService');
-    const result = await TelegramService.testMessage(botToken, chatId);
-
-    if (result.success) {
-      res.json({ success: true, message: 'Test bildirimi Telegram\'a başarıyla gönderildi!' });
-    } else {
-      res.status(400).json({ success: false, error: result.error });
-    }
-  } catch (error: any) {
-    res.status(500).json({ success: false, error: error.message || 'Telegram testi başarısız oldu' });
   }
 });
 

@@ -40,119 +40,12 @@ export const LivePositionsView: React.FC<LivePositionsViewProps> = ({
   const [editingPosition, setEditingPosition] = useState<any | null>(null);
   const [editTp, setEditTp] = useState<string>('');
   const [editSl, setEditSl] = useState<string>('');
-  const [editTpDollar, setEditTpDollar] = useState<string>('');
-  const [editSlDollar, setEditSlDollar] = useState<string>('');
   const [savingTpSl, setSavingTpSl] = useState(false);
-
-  const formatCalcPrice = (price: number, basePrice: number): string => {
-    if (!price || price <= 0 || !isFinite(price)) return '';
-    let decimals = 2;
-    if (basePrice < 0.001) decimals = 8;
-    else if (basePrice < 1) decimals = 6;
-    else if (basePrice < 100) decimals = 4;
-    else decimals = 2;
-    return parseFloat(price.toFixed(decimals)).toString();
-  };
 
   const openEditTpSlModal = (pos: any) => {
     setEditingPosition(pos);
     setEditTp(pos.tp !== undefined && pos.tp !== null ? String(pos.tp) : '');
     setEditSl(pos.sl !== undefined && pos.sl !== null ? String(pos.sl) : '');
-
-    const ep = pos.entryPrice;
-    const m = pos.margin;
-    const l = pos.leverage;
-    const side = pos.side;
-
-    if (pos.tp && ep > 0 && m > 0 && l > 0) {
-      const tpPnl = side === 'LONG'
-        ? m * l * ((pos.tp / ep) - 1)
-        : m * l * (1 - (pos.tp / ep));
-      setEditTpDollar(tpPnl > 0 ? parseFloat(tpPnl.toFixed(2)).toString() : '');
-    } else {
-      setEditTpDollar('');
-    }
-
-    if (pos.sl && ep > 0 && m > 0 && l > 0) {
-      const slPnl = side === 'LONG'
-        ? m * l * ((pos.sl / ep) - 1)
-        : m * l * (1 - (pos.sl / ep));
-      setEditSlDollar(slPnl < 0 ? parseFloat(Math.abs(slPnl).toFixed(2)).toString() : '');
-    } else {
-      setEditSlDollar('');
-    }
-  };
-
-  const handleEditTpDollar = (dStr: string) => {
-    setEditTpDollar(dStr);
-    if (!editingPosition) return;
-    const ep = editingPosition.entryPrice;
-    const m = editingPosition.margin;
-    const l = editingPosition.leverage;
-    const side = editingPosition.side;
-    const dVal = parseFloat(dStr);
-    if (!isNaN(dVal) && dVal > 0 && ep > 0 && m > 0 && l > 0) {
-      const calcPrice = side === 'LONG'
-        ? ep * (1 + dVal / (m * l))
-        : ep * (1 - dVal / (m * l));
-      if (calcPrice > 0) setEditTp(formatCalcPrice(calcPrice, ep));
-    } else if (!dStr.trim()) {
-      setEditTp('');
-    }
-  };
-
-  const handleEditTpPrice = (pStr: string) => {
-    setEditTp(pStr);
-    if (!editingPosition) return;
-    const ep = editingPosition.entryPrice;
-    const m = editingPosition.margin;
-    const l = editingPosition.leverage;
-    const side = editingPosition.side;
-    const pVal = parseFloat(pStr);
-    if (!isNaN(pVal) && pVal > 0 && ep > 0 && m > 0 && l > 0) {
-      const pnl = side === 'LONG'
-        ? m * l * ((pVal / ep) - 1)
-        : m * l * (1 - (pVal / ep));
-      setEditTpDollar(pnl > 0 ? parseFloat(pnl.toFixed(2)).toString() : '');
-    } else if (!pStr.trim()) {
-      setEditTpDollar('');
-    }
-  };
-
-  const handleEditSlDollar = (dStr: string) => {
-    setEditSlDollar(dStr);
-    if (!editingPosition) return;
-    const ep = editingPosition.entryPrice;
-    const m = editingPosition.margin;
-    const l = editingPosition.leverage;
-    const side = editingPosition.side;
-    const dVal = Math.abs(parseFloat(dStr));
-    if (!isNaN(dVal) && dVal > 0 && ep > 0 && m > 0 && l > 0) {
-      const calcPrice = side === 'LONG'
-        ? ep * (1 - dVal / (m * l))
-        : ep * (1 + dVal / (m * l));
-      if (calcPrice > 0) setEditSl(formatCalcPrice(calcPrice, ep));
-    } else if (!dStr.trim()) {
-      setEditSl('');
-    }
-  };
-
-  const handleEditSlPrice = (pStr: string) => {
-    setEditSl(pStr);
-    if (!editingPosition) return;
-    const ep = editingPosition.entryPrice;
-    const m = editingPosition.margin;
-    const l = editingPosition.leverage;
-    const side = editingPosition.side;
-    const pVal = parseFloat(pStr);
-    if (!isNaN(pVal) && pVal > 0 && ep > 0 && m > 0 && l > 0) {
-      const pnl = side === 'LONG'
-        ? m * l * ((pVal / ep) - 1)
-        : m * l * (1 - (pVal / ep));
-      setEditSlDollar(pnl < 0 ? parseFloat(Math.abs(pnl).toFixed(2)).toString() : '');
-    } else if (!pStr.trim()) {
-      setEditSlDollar('');
-    }
   };
 
   const handleSaveTpSl = async (e: React.FormEvent) => {
@@ -161,10 +54,7 @@ export const LivePositionsView: React.FC<LivePositionsViewProps> = ({
 
     setSavingTpSl(true);
     try {
-      const endpoint = isAdmin
-        ? `/admin/live-positions/${editingPosition.id}/tpsl`
-        : `/user/live-positions/${editingPosition.id}/tpsl`;
-      const res = await API.patch(endpoint, {
+      const res = await API.patch(`/admin/live-positions/${editingPosition.id}/tpsl`, {
         tp: editTp.trim() !== '' ? parseFloat(editTp) : null,
         sl: editSl.trim() !== '' ? parseFloat(editSl) : null,
       });
@@ -281,7 +171,7 @@ export const LivePositionsView: React.FC<LivePositionsViewProps> = ({
           if (isAdmin) {
             await API.patch(`/admin/live-positions/${pos.id}/close`, {
               closePrice: targetPrice,
-              reason: triggerType === 'TP' ? 'Take Profit (TP) Triggered' : 'Stop Loss (SL) Triggered',
+              reason: triggerType === 'TP' ? 'Take Profit (TP) Hit' : 'Stop Loss (SL) Triggered',
             });
           } else {
             await API.post(`/user/live-positions/${pos.id}/trigger`, {
@@ -301,35 +191,29 @@ export const LivePositionsView: React.FC<LivePositionsViewProps> = ({
   }, [calculatedPositions, isAdmin, onRefresh]);
 
   const handleClosePosition = async (pos: any) => {
-    if (!confirm(`${pos.symbol} pozisyonunu $${pos.mark.toFixed(2)} fiyatından kapatmak istiyor musunuz? Kâr/Zarar bakiyenize yansıtılacaktır.`)) {
+    if (!confirm(`Are you sure you want to close ${pos.symbol} position at $${pos.mark.toFixed(2)}? Realized PnL will be settled to available balance.`)) {
       return;
     }
     try {
-      if (isAdmin) {
-        const res = await API.patch(`/admin/live-positions/${pos.id}/close`, { closePrice: pos.mark, reason: 'Yönetici tarafından kapatıldı' });
-        const pnl = res.data?.pnl ?? 0;
-        toast.success(`Pozisyon kapatıldı! ${pnl >= 0 ? '+' : ''}$${pnl.toFixed(2)} bakiyeye eklendi.`);
-      } else {
-        const res = await API.post(`/user/live-positions/${pos.id}/trigger`, { closePrice: pos.mark, triggerType: 'MANUAL' });
-        const pnl = res.data?.pnl ?? 0;
-        toast.success(`Pozisyon kapatıldı! ${pnl >= 0 ? '+' : ''}$${pnl.toFixed(2)} bakiyeye eklendi.`);
-      }
+      const res = await API.patch(`/admin/live-positions/${pos.id}/close`, { closePrice: pos.mark, reason: 'Closed manually by admin' });
+      const pnl = res.data?.pnl ?? 0;
+      toast.success(`Position closed! ${pnl >= 0 ? '+' : ''}$${pnl.toFixed(2)} settled to balance.`);
       if (onRefresh) onRefresh();
-    } catch (e: any) {
-      toast.error(e.response?.data?.error || 'Pozisyon kapatılamadı');
+    } catch (e) {
+      toast.error('Failed to close position');
     }
   };
 
   const handleDeletePosition = async (id: string) => {
-    if (!confirm('Bu pozisyonu silmek istediğinize emin misiniz?')) {
+    if (!confirm('Are you sure you want to delete this position?')) {
       return;
     }
     try {
       await API.delete(`/admin/live-positions/${id}`);
-      toast.success('Pozisyon silindi');
+      toast.success('Position deleted');
       if (onRefresh) onRefresh();
     } catch (e) {
-      toast.error('Pozisyon silinemedi');
+      toast.error('Failed to delete position');
     }
   };
 
@@ -359,9 +243,9 @@ export const LivePositionsView: React.FC<LivePositionsViewProps> = ({
           </div>
           <div className="min-w-0">
             <div className="text-xs font-bold text-white flex items-center gap-1.5 flex-wrap">
-              <span>Market Live Execution</span>
+              <span>Binance Live Execution</span>
               <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
-                Institutional
+                {sourceName}
               </span>
             </div>
             <span className="text-[10px] text-gray-400 block truncate">
@@ -453,7 +337,7 @@ export const LivePositionsView: React.FC<LivePositionsViewProps> = ({
           <h3 className="text-xs font-bold text-gray-200 mb-1">No Active Live Positions</h3>
           <p className="text-[11px] text-gray-500 max-w-sm mx-auto mb-3">
             {isAdmin
-              ? 'Click the button above to open a live position for this investor.'
+              ? 'Click the button above to open a live Binance Futures position for this investor.'
               : 'When your portfolio manager opens a live trade, it will be streamed here in real time.'}
           </p>
           {isAdmin && onOpenAddModal && (
@@ -481,7 +365,7 @@ export const LivePositionsView: React.FC<LivePositionsViewProps> = ({
                   <th className="px-3.5 py-2.5">Margin</th>
                   <th className="px-3.5 py-2.5">PnL / ROE</th>
                   <th className="px-3.5 py-2.5">TP / SL</th>
-                  <th className="px-3.5 py-2.5 text-right font-bold text-gray-300">Action</th>
+                  {isAdmin && <th className="px-3.5 py-2.5 text-right">Action</th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#1e2230]/60">
@@ -634,27 +518,25 @@ export const LivePositionsView: React.FC<LivePositionsViewProps> = ({
                         </div>
                       </td>
 
-                      {/* Actions (Available to BOTH Trader & Admin) */}
-                      <td className="px-3.5 py-3 text-right">
-                        <div className="flex items-center justify-end gap-1.5">
-                          <button
-                            onClick={() => handleClosePosition(pos)}
-                            className="px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-amber-400 border border-amber-500/30 text-xs font-bold transition flex items-center gap-1 shadow-sm hover:scale-105 active:scale-95"
-                            title="Close position immediately at market price"
-                          >
-                            <X className="w-3.5 h-3.5" /> Close
-                          </button>
-                          {isAdmin && (
+                      {/* Admin Actions */}
+                      {isAdmin && (
+                        <td className="px-3.5 py-3 text-right">
+                          <div className="flex items-center justify-end gap-1">
+                            <button
+                              onClick={() => handleClosePosition(pos)}
+                              className="px-2 py-1 rounded bg-amber-500/10 hover:bg-amber-500/20 text-amber-400 text-[10px] font-semibold transition"
+                            >
+                              Close
+                            </button>
                             <button
                               onClick={() => handleDeletePosition(pos.id)}
                               className="p-1 rounded hover:bg-rose-500/20 text-gray-500 hover:text-rose-400 transition"
-                              title="Delete position"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </button>
-                          )}
-                        </div>
-                      </td>
+                          </div>
+                        </td>
+                      )}
                     </tr>
                   );
                 })}
@@ -689,22 +571,22 @@ export const LivePositionsView: React.FC<LivePositionsViewProps> = ({
                       </span>
                     </div>
 
-                    <div className="flex items-center gap-1 shrink-0">
-                      <button
-                        onClick={() => handleClosePosition(pos)}
-                        className="px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-amber-400 border border-amber-500/30 text-[11px] font-bold flex items-center gap-1 transition"
-                      >
-                        <X className="w-3 h-3" /> Close
-                      </button>
-                      {isAdmin && (
+                    {isAdmin && (
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          onClick={() => handleClosePosition(pos)}
+                          className="px-2 py-0.5 rounded bg-amber-500/10 text-amber-400 text-[10px] font-semibold"
+                        >
+                          Close
+                        </button>
                         <button
                           onClick={() => handleDeletePosition(pos.id)}
-                          className="p-1 text-gray-500 hover:text-rose-400 transition"
+                          className="p-1 text-gray-500 hover:text-rose-400"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
-                      )}
-                    </div>
+                      </div>
+                    )}
                   </div>
 
                   {/* Warning if Symbol is Not on Exchange */}
@@ -815,14 +697,6 @@ export const LivePositionsView: React.FC<LivePositionsViewProps> = ({
                       </button>
                     )}
                   </div>
-
-                  {/* Quick Full-Width Action Button for Mobile Screens */}
-                  <button
-                    onClick={() => handleClosePosition(pos)}
-                    className="w-full mt-2 py-2.5 rounded-xl bg-gradient-to-r from-amber-500/20 to-orange-500/20 hover:from-amber-500/30 hover:to-orange-500/30 text-amber-300 border border-amber-500/40 font-extrabold text-xs flex items-center justify-center gap-1.5 transition active:scale-[0.98] shadow-sm"
-                  >
-                    <X className="w-4 h-4" /> Close Position (Market)
-                  </button>
                 </div>
               );
             })}
@@ -873,149 +747,67 @@ export const LivePositionsView: React.FC<LivePositionsViewProps> = ({
 
             <form onSubmit={handleSaveTpSl} className="space-y-3.5">
               {/* Take Profit (TP) */}
-              <div className="bg-[#141724] border border-emerald-500/30 rounded-xl p-3">
-                <div className="flex items-center justify-between mb-2">
-                  <label className="text-xs font-bold text-emerald-400 flex items-center gap-1.5">
-                    <TrendingUp className="w-3.5 h-3.5" />
-                    Take Profit (TP)
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="text-xs font-semibold text-emerald-400 flex items-center gap-1">
+                    <span>Take Profit (TP) Price</span>
                   </label>
-                  <div className="flex items-center gap-1">
-                    <span className="text-[10px] text-gray-400">Quick:</span>
-                    {[5, 10, 20].map((amt) => (
-                      <button
-                        key={amt}
-                        type="button"
-                        onClick={() => handleEditTpDollar(amt.toString())}
-                        className={`text-[10px] font-bold px-1.5 py-0.5 rounded transition ${
-                          editTpDollar === amt.toString()
-                            ? 'bg-emerald-500 text-black font-black'
-                            : 'bg-[#1e2336] text-emerald-300 hover:bg-emerald-500/20 border border-emerald-500/30'
-                        }`}
-                      >
-                        +${amt}
-                      </button>
-                    ))}
-                  </div>
+                  <span className="text-[10px] text-gray-500">
+                    {editingPosition.side === 'LONG' ? '> Entry' : '< Entry'}
+                  </span>
                 </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <div>
-                    <label className="text-[10px] text-gray-400 block mb-1">Target Profit ($)</label>
-                    <div className="relative">
-                      <input
-                        type="text"
-                        inputMode="decimal"
-                        placeholder="e.g. 10.00"
-                        value={editTpDollar}
-                        onChange={(e) => handleEditTpDollar(e.target.value.replace(/[^0-9.]/g, ''))}
-                        className="w-full bg-[#0a0b0f] border border-[#1e2030] focus:border-emerald-500 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none font-mono"
-                      />
-                      <span className="absolute right-2 top-1.5 text-[10px] font-bold text-emerald-400">USD</span>
-                    </div>
-                  </div>
-                  <div>
-                    <label className="text-[10px] text-gray-400 block mb-1">TP Price ($)</label>
-                    <div className="relative">
-                      <input
-                        type="text"
-                        inputMode="decimal"
-                        placeholder="e.g. 98500"
-                        value={editTp}
-                        onChange={(e) => handleEditTpPrice(e.target.value.replace(/[^0-9.]/g, ''))}
-                        className="w-full bg-[#0a0b0f] border border-[#1e2030] focus:border-emerald-500 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none font-mono"
-                      />
-                    </div>
-                  </div>
-                </div>
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  placeholder="e.g. 98500 or leave empty"
+                  value={editTp}
+                  onChange={(e) => setEditTp(e.target.value.replace(/[^0-9.]/g, ''))}
+                  className="w-full bg-[#0a0b0f] border border-[#1e2030] focus:border-emerald-500 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none font-mono"
+                />
                 {editTp && !isNaN(parseFloat(editTp)) && editingPosition.entryPrice > 0 && (
-                  <div className="text-[10px] text-emerald-400 font-mono mt-1.5 flex items-center justify-between">
-                    <span>
-                      Est. Profit:{' '}
-                      <b>
-                        {(() => {
-                          const tpVal = parseFloat(editTp);
-                          const szC = (editingPosition.margin * editingPosition.leverage) / editingPosition.entryPrice;
-                          const pnl = editingPosition.side === 'LONG'
-                            ? (tpVal - editingPosition.entryPrice) * szC
-                            : (editingPosition.entryPrice - tpVal) * szC;
-                          return `${pnl >= 0 ? '+' : ''}$${pnl.toFixed(2)}`;
-                        })()}
-                      </b>
-                    </span>
-                    <span className="text-gray-500">{editingPosition.side === 'LONG' ? '> Entry' : '< Entry'}</span>
+                  <div className="text-[10px] text-emerald-400 font-mono mt-1">
+                    Est. Profit:{' '}
+                    {(() => {
+                      const tpVal = parseFloat(editTp);
+                      const szC = (editingPosition.margin * editingPosition.leverage) / editingPosition.entryPrice;
+                      const pnl = editingPosition.side === 'LONG'
+                        ? (tpVal - editingPosition.entryPrice) * szC
+                        : (editingPosition.entryPrice - tpVal) * szC;
+                      return `${pnl >= 0 ? '+' : ''}$${pnl.toFixed(2)}`;
+                    })()}
                   </div>
                 )}
               </div>
 
               {/* Stop Loss (SL) */}
-              <div className="bg-[#141724] border border-rose-500/30 rounded-xl p-3">
-                <div className="flex items-center justify-between mb-2">
-                  <label className="text-xs font-bold text-rose-400 flex items-center gap-1.5">
-                    <TrendingDown className="w-3.5 h-3.5" />
-                    Stop Loss (SL)
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="text-xs font-semibold text-rose-400 flex items-center gap-1">
+                    <span>Stop Loss (SL) Price</span>
                   </label>
-                  <div className="flex items-center gap-1">
-                    <span className="text-[10px] text-gray-400">Quick:</span>
-                    {[1, 2, 5].map((amt) => (
-                      <button
-                        key={amt}
-                        type="button"
-                        onClick={() => handleEditSlDollar(amt.toString())}
-                        className={`text-[10px] font-bold px-1.5 py-0.5 rounded transition ${
-                          editSlDollar === amt.toString()
-                            ? 'bg-rose-500 text-white font-black'
-                            : 'bg-[#1e2336] text-rose-300 hover:bg-rose-500/20 border border-rose-500/30'
-                        }`}
-                      >
-                        -${amt}
-                      </button>
-                    ))}
-                  </div>
+                  <span className="text-[10px] text-gray-500">
+                    {editingPosition.side === 'LONG' ? '< Entry' : '> Entry'}
+                  </span>
                 </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <div>
-                    <label className="text-[10px] text-gray-400 block mb-1">Target Loss ($)</label>
-                    <div className="relative">
-                      <input
-                        type="text"
-                        inputMode="decimal"
-                        placeholder="e.g. 2.00"
-                        value={editSlDollar}
-                        onChange={(e) => handleEditSlDollar(e.target.value.replace(/[^0-9.]/g, ''))}
-                        className="w-full bg-[#0a0b0f] border border-[#1e2030] focus:border-rose-500 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none font-mono"
-                      />
-                      <span className="absolute right-2 top-1.5 text-[10px] font-bold text-rose-400">USD</span>
-                    </div>
-                  </div>
-                  <div>
-                    <label className="text-[10px] text-gray-400 block mb-1">SL Price ($)</label>
-                    <div className="relative">
-                      <input
-                        type="text"
-                        inputMode="decimal"
-                        placeholder="e.g. 92000"
-                        value={editSl}
-                        onChange={(e) => handleEditSlPrice(e.target.value.replace(/[^0-9.]/g, ''))}
-                        className="w-full bg-[#0a0b0f] border border-[#1e2030] focus:border-rose-500 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none font-mono"
-                      />
-                    </div>
-                  </div>
-                </div>
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  placeholder="e.g. 92000 or leave empty"
+                  value={editSl}
+                  onChange={(e) => setEditSl(e.target.value.replace(/[^0-9.]/g, ''))}
+                  className="w-full bg-[#0a0b0f] border border-[#1e2030] focus:border-rose-500 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none font-mono"
+                />
                 {editSl && !isNaN(parseFloat(editSl)) && editingPosition.entryPrice > 0 && (
-                  <div className="text-[10px] text-rose-400 font-mono mt-1.5 flex items-center justify-between">
-                    <span>
-                      Est. Loss:{' '}
-                      <b>
-                        {(() => {
-                          const slVal = parseFloat(editSl);
-                          const szC = (editingPosition.margin * editingPosition.leverage) / editingPosition.entryPrice;
-                          const pnl = editingPosition.side === 'LONG'
-                            ? (slVal - editingPosition.entryPrice) * szC
-                            : (editingPosition.entryPrice - slVal) * szC;
-                          return `${pnl >= 0 ? '+' : ''}$${pnl.toFixed(2)}`;
-                        })()}
-                      </b>
-                    </span>
-                    <span className="text-gray-500">{editingPosition.side === 'LONG' ? '< Entry' : '> Entry'}</span>
+                  <div className="text-[10px] text-rose-400 font-mono mt-1">
+                    Est. Loss:{' '}
+                    {(() => {
+                      const slVal = parseFloat(editSl);
+                      const szC = (editingPosition.margin * editingPosition.leverage) / editingPosition.entryPrice;
+                      const pnl = editingPosition.side === 'LONG'
+                        ? (slVal - editingPosition.entryPrice) * szC
+                        : (editingPosition.entryPrice - slVal) * szC;
+                      return `${pnl >= 0 ? '+' : ''}$${pnl.toFixed(2)}`;
+                    })()}
                   </div>
                 )}
               </div>

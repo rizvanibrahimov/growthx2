@@ -175,7 +175,7 @@ export const BalanceChart: React.FC<BalanceChartProps> = ({ balanceHistory, curr
                 boxShadow: '0 8px 32px rgba(0,0,0,0.5)',
               }}
               labelStyle={{ color: '#9ca3af', fontSize: '10px' }}
-              formatter={(value: number) => [`${value.toFixed(2)}`, 'Balance']}
+              formatter={(value: number) => [`$${value.toFixed(2)}`, 'Balance']}
             />
             <Area
               type="monotone"
@@ -207,7 +207,7 @@ function dedupeLabels(points: Array<{ time: number; balance: number; label: stri
   // Keep all data but make sure consecutive duplicate labels show unique
   const seen: Record<string, number> = {};
   return points.map(p => {
-    if (p.label === 'Now' || p.label === 'Şimdi') return p;
+    if (p.label === 'Now') return p;
     seen[p.label] = (seen[p.label] || 0) + 1;
     if (seen[p.label] > 1) {
       const d = new Date(p.time);

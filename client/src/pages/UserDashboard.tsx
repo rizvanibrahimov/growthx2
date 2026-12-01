@@ -5,10 +5,9 @@ import {
   Wallet, TrendingUp, TrendingDown, ArrowDownRight, ArrowUpRight, 
   Clock, CheckCircle, AlertCircle, RefreshCw, Send,
   Layers, ArrowUpCircle, History, ChevronRight, Activity, MessageCircle, ExternalLink,
-  BookOpen, ShieldCheck, DollarSign, Award, Target, X, Zap
+  BookOpen, ShieldCheck, DollarSign, Award, Target, X
 } from 'lucide-react';
 import { LivePositionsView } from '../components/LivePositionsView';
-import { TradeOrderModal } from '../components/TradeOrderModal';
 import { useBinancePrices, normalizeSymbol } from '../services/useBinancePrices';
 import { BalanceChart } from '../components/BalanceChart';
 
@@ -31,8 +30,6 @@ export const UserDashboard: React.FC = () => {
   const [withdrawals, setWithdrawals] = useState<any[]>([]);
   const [balanceHistory, setBalanceHistory] = useState<any[]>([]);
   const [livePositions, setLivePositions] = useState<any[]>([]);
-  const [orderRequests, setOrderRequests] = useState<any[]>([]);
-  const [showOrderModal, setShowOrderModal] = useState(false);
   const [reloading, setReloading] = useState(false);
   const [cooldownTimeLeft, setCooldownTimeLeft] = useState<{ hours: number; minutes: number; seconds: number; canReload: boolean }>({ hours: 0, minutes: 0, seconds: 0, canReload: false });
 
@@ -96,20 +93,18 @@ export const UserDashboard: React.FC = () => {
 
   const fetchData = async () => {
     try {
-      const [dashRes, tradesRes, withRes, histRes, liveRes, ordersRes] = await Promise.all([
+      const [dashRes, tradesRes, withRes, histRes, liveRes] = await Promise.all([
         API.get('/user/dashboard'),
         API.get('/user/trades'),
         API.get('/user/withdrawals'),
         API.get('/user/balance-history'),
         API.get('/user/live-positions'),
-        API.get('/user/order-requests'),
       ]);
       setData(dashRes.data.data);
       setTrades(tradesRes.data.data);
       setWithdrawals(withRes.data.data);
       setBalanceHistory(histRes.data.data);
       setLivePositions(liveRes.data.data || []);
-      setOrderRequests(ordersRes.data.data || []);
     } catch (err) {
       toast.error('Failed to load portfolio data');
     } finally {
@@ -185,7 +180,7 @@ export const UserDashboard: React.FC = () => {
 
     // Rule 1: Account total balance must be at least $100 to unlock withdrawals
     if (availableBalance < 100) {
-      toast.error(`Account balance must reach at least $100.00 to unlock withdrawals (mevcut: $${availableBalance.toFixed(2)})`);
+      toast.error(`Account balance must reach at least $100.00 to unlock profit withdrawals (current: $${availableBalance.toFixed(2)})`);
       return;
     }
 
@@ -196,13 +191,13 @@ export const UserDashboard: React.FC = () => {
     }
 
     if (amount > withdrawableProfit) {
-      toast.error(`Amount exceeds your withdrawable profit ($${withdrawableProfit.toFixed(2)}) . Allocated capital cannot be withdrawn.`);
+      toast.error(`Amount exceeds your withdrawable profit ($${withdrawableProfit.toFixed(2)}). Allocated capital cannot be withdrawn.`);
       return;
     }
 
     // Rule 3: Network fee check
     if (amount <= selectedNetwork.fee) {
-      toast.error(`Withdrawal amount must be greater than network fee ($${selectedNetwork.fee.toFixed(2)} USDT) .`);
+      toast.error(`Withdrawal amount must be greater than the network fee ($${selectedNetwork.fee.toFixed(2)} USDT).`);
       return;
     }
 
@@ -213,7 +208,7 @@ export const UserDashboard: React.FC = () => {
 
     const trimmedAddress = withdrawAddress.trim();
     if (!trimmedAddress) {
-      toast.error(`Please enter your ${selectedNetwork.inputLabel} `);
+      toast.error(`Please enter your ${selectedNetwork.inputLabel}`);
       return;
     }
 
@@ -224,9 +219,9 @@ export const UserDashboard: React.FC = () => {
         if (!trimmedAddress.startsWith('T')) {
           toast.error('Invalid TRC20 address. It must start with capital "T".');
         } else if (trimmedAddress.length !== 34) {
-          toast.error(`Geçersiz TRC20 adresi uzunluğu. 34 karakter olmalı (girilen: ${trimmedAddress.length}).`);
+          toast.error(`Invalid TRC20 address length. Expected 34 characters, got ${trimmedAddress.length}.`);
         } else {
-          toast.error('Invalid TRC20 address format.');
+          toast.error('Invalid TRC20 address format. Contains invalid characters.');
         }
         return;
       }
@@ -236,9 +231,9 @@ export const UserDashboard: React.FC = () => {
         if (!trimmedAddress.startsWith('0x')) {
           toast.error('Invalid BEP20 address. It must start with "0x".');
         } else if (trimmedAddress.length !== 42) {
-          toast.error(`Geçersiz BEP20 adresi uzunluğu. 42 karakter olmalı (girilen: ${trimmedAddress.length}).`);
+          toast.error(`Invalid BEP20 address length. Expected 42 characters, got ${trimmedAddress.length}.`);
         } else {
-          toast.error('Invalid BEP20 address format. Sadece onaltılık karakterler (0-9, a-f) geçerlidir.');
+          toast.error('Invalid BEP20 address format. Only hexadecimal characters (0-9, a-f) are allowed.');
         }
         return;
       }
@@ -246,9 +241,9 @@ export const UserDashboard: React.FC = () => {
       const uidRegex = /^\d{8,10}$/;
       if (!uidRegex.test(trimmedAddress)) {
         if (/[^0-9]/.test(trimmedAddress)) {
-          toast.error('Invalid UID. It must contain only numbers.');
+          toast.error('Invalid Binance UID. It must contain only numbers (no letters or spaces).');
         } else {
-          toast.error(`Geçersiz UID uzunluğu. 8-10 basamaklı olmalı (girilen: ${trimmedAddress.length}).`);
+          toast.error(`Invalid Binance UID length. Expected 8 to 10 digits, got ${trimmedAddress.length}.`);
         }
         return;
       }
@@ -344,7 +339,7 @@ export const UserDashboard: React.FC = () => {
             activeTab === 'home' ? 'bg-blue-600 text-white font-bold shadow-md shadow-blue-600/30' : 'text-gray-400 hover:text-white'
           }`}
         >
-          Genel Bakış
+          Overview
         </button>
         <button
           onClick={() => setActiveTab('live')}
@@ -353,7 +348,7 @@ export const UserDashboard: React.FC = () => {
           }`}
         >
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-          <span>Canlı ({livePositions.length})</span>
+          <span>Live ({livePositions.length})</span>
         </button>
         <button
           onClick={() => setActiveTab('trades')}
@@ -361,7 +356,7 @@ export const UserDashboard: React.FC = () => {
             activeTab === 'trades' ? 'bg-blue-600 text-white font-bold shadow-md shadow-blue-600/30' : 'text-gray-400 hover:text-white'
           }`}
         >
-          İşlemler ({trades.length})
+          Trades ({trades.length})
         </button>
         <button
           onClick={() => setActiveTab('withdraw')}
@@ -369,7 +364,7 @@ export const UserDashboard: React.FC = () => {
             activeTab === 'withdraw' ? 'bg-blue-600 text-white font-bold shadow-md shadow-blue-600/30' : 'text-gray-400 hover:text-white'
           }`}
         >
-          Para Çek
+          Withdraw
         </button>
         <button
           onClick={() => setActiveTab('history')}
@@ -377,7 +372,7 @@ export const UserDashboard: React.FC = () => {
             activeTab === 'history' ? 'bg-blue-600 text-white font-bold shadow-md shadow-blue-600/30' : 'text-gray-400 hover:text-white'
           }`}
         >
-          Geçmiş
+          History
         </button>
       </div>
 
@@ -433,11 +428,11 @@ export const UserDashboard: React.FC = () => {
             <div className="flex items-center justify-between text-gray-400 text-xs font-medium mb-2">
               <span className="flex items-center gap-1.5">
                 <Wallet className="w-4 h-4 text-blue-400" />
-                Net Portföy Değeri (USDT)
+                Net Portfolio Equity (USDT)
               </span>
               <span className="text-[10px] bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 px-2 py-0.5 rounded-full font-bold flex items-center gap-1">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
-                CANLI
+                LIVE
               </span>
             </div>
 
@@ -450,135 +445,71 @@ export const UserDashboard: React.FC = () => {
                     ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30' 
                     : 'bg-rose-500/15 text-rose-400 border border-rose-500/30'
                 }`}>
-                  {totalUnrealizedPnL >= 0 ? '+' : ''}${totalUnrealizedPnL.toFixed(2)} Canlı PnL
+                  {totalUnrealizedPnL >= 0 ? '+' : ''}${totalUnrealizedPnL.toFixed(2)} Live PnL
                 </span>
               )}
             </div>
 
             {/* BREAKDOWN SUB-BAR */}
             <div className="flex items-center gap-3 text-[11px] text-gray-400 mb-3 bg-[#0d0e17]/60 px-3 py-1.5 rounded-xl border border-[#1e2238]/60">
-              <span>Cüzdan: <strong className="text-gray-200 font-mono">${availableBalance.toLocaleString('en-US', { minimumFractionDigits: 2 })}</strong></span>
+              <span>Wallet: <strong className="text-gray-200 font-mono">${availableBalance.toLocaleString('en-US', { minimumFractionDigits: 2 })}</strong></span>
               <span className="text-gray-600">|</span>
-              <span>Açık Pozisyonlar: <strong className="text-blue-400 font-mono">{(livePositions || []).filter((p: any) => p.status === 'OPEN').length} aktif</strong></span>
+              <span>Open Positions: <strong className="text-blue-400 font-mono">{(livePositions || []).filter((p: any) => p.status === 'OPEN').length} active</strong></span>
             </div>
 
             {/* PnL STATUS */}
             <div className="flex items-center gap-2 mt-3 pt-3 border-t border-[#1e2238]/60 text-xs">
-              <span className="text-gray-400">Toplam Net Getiri:</span>
+              <span className="text-gray-400">Total Net Return:</span>
               <div className={`font-bold flex items-center gap-1 ${netPnL >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
                 {netPnL >= 0 ? <ArrowUpRight className="w-3.5 h-3.5" /> : <ArrowDownRight className="w-3.5 h-3.5" />}
                 <span>{netPnL >= 0 ? '+' : ''}${netPnL.toLocaleString('en-US', { minimumFractionDigits: 2 })}</span>
               </div>
               <span className="text-gray-500">•</span>
-              <span className="text-gray-400">Kazanma Oranı: {data?.stats?.winRate || 0}%</span>
+              <span className="text-gray-400">Win Rate: {data?.stats?.winRate || 0}%</span>
             </div>
 
             {/* QUICK ACTIONS */}
-            <div className="space-y-2 mt-5">
+            <div className="grid grid-cols-2 gap-3 mt-5">
               <button
-                type="button"
-                onClick={() => setShowOrderModal(true)}
-                className="w-full bg-[#F0B90B] hover:brightness-110 active:scale-95 text-black font-extrabold py-3 px-4 rounded-xl text-xs transition text-center shadow-lg shadow-[#F0B90B]/20 flex items-center justify-center gap-2"
+                onClick={() => setActiveTab('withdraw')}
+                disabled={availableBalance < 100}
+                className="w-full bg-blue-600 hover:bg-blue-500 disabled:opacity-40 disabled:cursor-not-allowed active:scale-95 text-white font-semibold py-3 px-4 rounded-xl text-xs transition text-center shadow-lg shadow-blue-600/30 truncate"
               >
-                <Zap className="w-4 h-4 fill-black" />
-                <span>Vadeli İşlem Aç</span>
+                Withdraw Funds {availableBalance < 100 && '(Min $100)'}
               </button>
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('withdraw')}
-                  disabled={availableBalance < 100}
-                  className="w-full bg-[#161a29] hover:bg-[#1e2338] border border-[#252a3e] disabled:opacity-40 disabled:cursor-not-allowed active:scale-95 text-gray-200 font-semibold py-2.5 px-3 rounded-xl text-xs transition text-center truncate"
-                >
-                  Para Çek {availableBalance < 100 ? '(Min $100)' : ''}
-                </button>
-                <a
-                  href="https://t.me/whorizone"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="w-full bg-[#161a29] hover:bg-[#1e2338] border border-[#252a3e] active:scale-95 text-gray-300 font-semibold py-2.5 px-3 rounded-xl text-xs transition text-center truncate flex items-center justify-center gap-1"
-                >
-                  <MessageCircle className="w-3.5 h-3.5 text-blue-400" />
-                  <span>Destek (@whorizone)</span>
-                </a>
-              </div>
+              <a
+                href="https://t.me/whorizone"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full bg-gradient-to-r from-emerald-500 to-teal-500 hover:brightness-110 active:scale-95 text-black font-extrabold py-3 px-4 rounded-xl text-xs transition text-center shadow-lg shadow-emerald-500/20 truncate flex items-center justify-center gap-1.5"
+              >
+                <span>Request Trade (@whorizone)</span>
+              </a>
             </div>
           </div>
 
           {/* PORTFOLIO EQUITY CHART */}
           <BalanceChart balanceHistory={balanceHistory} currentBalance={availableBalance} />
 
-          {/* PENDING / ACTIVE CHALLENGE ORDER DISPLAY */}
-          {orderRequests.filter(o => o.status === 'PENDING' || o.status === 'ACTIVE').map((ord) => (
-            <div key={ord.id} className="bg-gradient-to-r from-blue-950/40 via-[#131624] to-emerald-950/30 border border-blue-500/40 p-4 rounded-2xl space-y-2">
-              <div className="flex items-center justify-between text-xs">
-                <div className="flex items-center gap-2 font-bold text-white">
-                  <span className={`px-2 py-0.5 rounded text-[10px] font-extrabold ${
-                    ord.direction === 'LONG' ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/40' : 'bg-rose-500/20 text-rose-400 border border-rose-500/40'
-                  }`}>
-                    {ord.direction} 10x
-                  </span>
-                  <span className="font-mono text-sm">{ord.symbol}</span>
-                </div>
-                <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full font-mono flex items-center gap-1 ${
-                  ord.status === 'ACTIVE'
-                    ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
-                    : 'bg-amber-500/20 text-amber-400 border border-amber-500/30'
-                }`}>
-                  <span className="w-1.5 h-1.5 rounded-full bg-current animate-pulse" />
-                  {ord.status === 'ACTIVE' ? 'Active in Market' : 'Pending Risk Approval'}
-                </span>
-              </div>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center text-xs font-mono bg-[#0c0e15] p-2.5 rounded-xl border border-[#1e2336]">
-                <div>
-                  <span className="text-[10px] text-gray-500 block">Margin</span>
-                  <span className="font-bold text-white">${ord.margin.toFixed(2)}</span>
-                </div>
-                <div>
-                  <span className="text-[10px] text-gray-500 block">Entry</span>
-                  <span className="font-bold text-gray-300">${ord.entryPrice}</span>
-                </div>
-                <div>
-                  <span className="text-[10px] text-emerald-400 block">Take Profit (TP)</span>
-                  <span className="font-bold text-emerald-400">${ord.tp} (+10$)</span>
-                </div>
-                <div>
-                  <span className="text-[10px] text-rose-400 block">Stop Loss (SL)</span>
-                  <span className="font-bold text-rose-400">${ord.sl} (-$2)</span>
-                </div>
-              </div>
-            </div>
-          ))}
-
-          {/* PROMPT TO OPEN POSITION VIA MANAGER OR SUBMIT TICKET */}
+          {/* PROMPT TO OPEN POSITION VIA MANAGER */}
           <div className="bg-gradient-to-r from-blue-900/20 via-[#12141c] to-emerald-950/20 border border-[#20273a] p-4 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-center gap-3">
               <div className="p-2.5 bg-blue-500/10 text-blue-400 rounded-xl shrink-0">
                 <Activity className="w-5 h-5 text-emerald-400" />
               </div>
               <div>
-                <div className="text-xs font-bold text-white">Ready to trade the challenge?</div>
-                <div className="text-[11px] text-gray-400">Fill your order parameters with 10x leverage, strict -2$ SL and +10$ TP.</div>
+                <div className="text-xs font-bold text-white">Want to open a new crypto position?</div>
+                <div className="text-[11px] text-gray-400">Send your coin, leverage and target direction directly to your portfolio manager.</div>
               </div>
             </div>
-            <div className="flex items-center gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={() => setShowOrderModal(true)}
-                className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-blue-600 to-emerald-500 text-white font-extrabold text-xs shadow-md shadow-blue-600/25 hover:brightness-110 active:scale-95 transition"
-              >
-                <Zap className="w-3.5 h-3.5" />
-                <span>Submit Order</span>
-              </button>
-              <a
-                href="https://t.me/whorizone"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center justify-center px-3 py-2 rounded-xl bg-[#181a24] border border-[#252a3b] text-gray-300 font-semibold text-xs hover:text-white hover:bg-[#202434] transition"
-              >
-                Support (@whorizone)
-              </a>
-            </div>
+            <a
+              href="https://t.me/whorizone"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center justify-center px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 text-black font-extrabold text-xs shadow-md shadow-emerald-500/25 hover:brightness-110 active:scale-95 transition shrink-0 text-center"
+            >
+              Contact Manager
+            </a>
           </div>
 
           {/* STATS STRIP */}
@@ -626,23 +557,7 @@ export const UserDashboard: React.FC = () => {
 
       {/* --- TAB: LIVE POSITIONS --- */}
       {activeTab === 'live' && (
-        <div className="space-y-4">
-          <div className="flex items-center justify-between bg-[#12131a] border border-[#1e2030] p-3 rounded-2xl">
-            <div className="flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-              <span className="text-xs font-bold text-white">Live Challenge Terminal</span>
-              <span className="text-[10px] text-gray-400 font-mono hidden sm:inline">• 10x Fixed • Max $20 Margin</span>
-            </div>
-            <button
-              onClick={() => setShowOrderModal(true)}
-              className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-blue-600 to-emerald-500 text-white font-bold text-xs shadow-md shadow-blue-600/20 hover:brightness-110 transition"
-            >
-              <Zap className="w-3.5 h-3.5" />
-              <span>Submit Trade Order</span>
-            </button>
-          </div>
-          <LivePositionsView positions={livePositions} onRefresh={fetchData} />
-        </div>
+        <LivePositionsView positions={livePositions} onRefresh={fetchData} />
       )}
 
       {/* --- TAB 2: TRADES --- */}
@@ -650,7 +565,7 @@ export const UserDashboard: React.FC = () => {
         <div className="space-y-4">
           <div>
             <h2 className="text-base font-bold text-white">Trade History</h2>
-            <p className="text-xs text-gray-400 mt-0.5">All closed positions recorded in your portfolio</p>
+            <p className="text-xs text-gray-400 mt-0.5">All positions recorded by your portfolio manager</p>
           </div>
 
           {trades.length === 0 ? (
@@ -658,7 +573,7 @@ export const UserDashboard: React.FC = () => {
               <Clock className="w-10 h-10 mx-auto mb-2 text-gray-600" />
               <p className="text-sm font-medium text-gray-300">No Trading Records</p>
               <p className="text-xs text-gray-500 mt-1">
-                Your trades will appear here as soon as they are logged and settled.
+                Your trades will appear here as soon as they are logged and settled by the administrator.
               </p>
             </div>
           ) : (
@@ -833,7 +748,7 @@ export const UserDashboard: React.FC = () => {
                 <div className="flex justify-between text-gray-400">
                   <span>Account Unlock Threshold:</span>
                   <span className={`font-semibold font-mono ${availableBalance >= 100 ? 'text-emerald-400' : 'text-amber-400'}`}>
-                    {availableBalance >= 100 ? 'Unlocked ($100.00 Reached)' : `$100En Az .00 Gerekir (Current: $${availableBalance.toFixed(2)})`}
+                    {availableBalance >= 100 ? 'Unlocked ($100.00 Reached)' : `$100.00 Required (Current: $${availableBalance.toFixed(2)})`}
                   </span>
                 </div>
 
@@ -1034,14 +949,6 @@ export const UserDashboard: React.FC = () => {
           <span className="text-[10px]">History</span>
         </button>
       </nav>
-
-      {/* TRADE ORDER MODAL */}
-      <TradeOrderModal
-        isOpen={showOrderModal}
-        onClose={() => setShowOrderModal(false)}
-        availableBalance={availableBalance}
-        onSuccess={fetchData}
-      />
     </div>
   );
 
